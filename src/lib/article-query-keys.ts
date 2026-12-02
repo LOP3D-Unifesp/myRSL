@@ -9,6 +9,8 @@ function scope(userId: string | null | undefined): string {
 export const protocolKeys = {
   protocol: (userId: string | null | undefined) => ["protocol", scope(userId)] as const,
   databases: (userId: string | null | undefined) => ["protocol-databases", scope(userId)] as const,
+  databaseFiles: (userId: string | null | undefined, databaseId: string) =>
+    ["protocol-database-files", scope(userId), databaseId] as const,
 };
 
 export const articleKeys = {

@@ -67,7 +67,25 @@ export const protocolDatabaseWriteSchema = z.object({
   searched_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date.").nullable().optional(),
   results_count: z.number().int().min(0).max(100000000).nullable().optional(),
   url: z.string().max(2000).nullable().optional(),
+  search_field: z.string().max(500).nullable().optional(),
+  language_filtered: z.boolean().optional(),
+  search_notes: z.string().max(5000).nullable().optional(),
 });
+
+export type ProtocolDatabaseFile = {
+  id: string;
+  review_id: string;
+  database_id: string;
+  user_id: string;
+  file_name: string;
+  storage_path: string;
+  file_type: string;
+  records_total: number | null;
+  records_imported: number | null;
+  records_skipped: number | null;
+  records_crossdb: number | null;
+  uploaded_at: string;
+};
 
 export type ProtocolWriteInput = z.infer<typeof protocolWriteSchema>;
 export type ProtocolListsInput = z.infer<typeof protocolListsSchema>;
@@ -152,6 +170,25 @@ export async function saveProtocolLists(input: ProtocolListsInput): Promise<void
     p_questions: parsed.questions.map((item, position) => ({ ...item, position })),
     p_qa: parsed.qa,
   });
+  if (error) throw error;
+}
+
+export async function fetchProtocolDatabaseFiles(databaseId: string): Promise<ProtocolDatabaseFile[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase as any)
+    .from("protocol_database_files")
+    .select("*")
+    .eq("database_id", databaseId)
+    .order("uploaded_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as ProtocolDatabaseFile[];
+}
+
+export async function deleteProtocolDatabaseFile(id: string, storagePath: string): Promise<void> {
+  const { error: storageError } = await supabase.storage.from("protocol-files").remove([storagePath]);
+  if (storageError) throw storageError;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error } = await (supabase as any).from("protocol_database_files").delete().eq("id", id);
   if (error) throw error;
 }
 
