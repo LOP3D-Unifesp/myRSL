@@ -142,6 +142,8 @@ const ArticleDetail = () => {
       if (!data?.extracted) throw new Error(data?.error ?? "No data could be extracted from the PDF.");
       const sanitized = sanitizeExtractedArticle(data.extracted);
       if (Object.keys(sanitized).length === 0) throw new Error("No valid fields were extracted from the PDF.");
+      // Never overwrite study_id — it is the user's internal tracking code (e.g. SCOPUS_5)
+      if (article.study_id) delete sanitized.study_id;
       await updateArticle(article!.id, sanitized);
       invalidate();
       toast.success("Fields updated from PDF. Please review.");
