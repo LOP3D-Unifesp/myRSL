@@ -45,6 +45,7 @@ const ArticleDetail = () => {
 
   const [pdfAccessUrl, setPdfAccessUrl] = useState<string | null>(null);
   const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [removingPdf, setRemovingPdf] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const [detailsTab, setDetailsTab] = useState<DetailsTab>("overview");
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
@@ -95,6 +96,10 @@ const ArticleDetail = () => {
   }, [lastSavedAt]);
 
   const handleUploadPdf = async (file: File) => {
+    if (file.size > 15 * 1024 * 1024) {
+      toast.error("PDF muito grande. O limite é 15 MB para extração automática.");
+      return;
+    }
     setUploadingPdf(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -112,21 +117,26 @@ const ArticleDetail = () => {
     }
   };
 
+  const handleRemovePdf = async () => {
+    if (!article?.pdf_url) return;
+    setRemovingPdf(true);
+    try {
+      await updateArticle(article.id, { pdf_url: null });
+      invalidate();
+      toast.success("PDF removed.");
+    } catch {
+      toast.error("Failed to remove PDF.");
+    } finally {
+      setRemovingPdf(false);
+    }
+  };
+
   const handleExtractFromPdf = async () => {
-    if (!pdfAccessUrl) return;
+    if (!article?.pdf_url) return;
     setExtracting(true);
     try {
-      const response = await fetch(pdfAccessUrl);
-      if (!response.ok) throw new Error("Could not download the PDF file.");
-      const blob = await response.blob();
-      const base64 = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve((reader.result as string).split(",")[1]);
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
       const { data, error } = await supabase.functions.invoke("extract-pdf", {
-        body: { pdfBase64: base64, fileName: "article.pdf", fileType: "application/pdf" },
+        body: { pdfPath: article.pdf_url },
       });
       if (error) throw new Error(error.message);
       if (!data?.extracted) throw new Error(data?.error ?? "No data could be extracted from the PDF.");
@@ -268,6 +278,7 @@ const ArticleDetail = () => {
             articleId={article.id}
             extracting={extracting}
             uploadingPdf={uploadingPdf}
+            removingPdf={removingPdf}
             onToggleEditor={() => {
               if (editorOpen) requestCloseEditor();
               else openEditor();
@@ -275,6 +286,7 @@ const ArticleDetail = () => {
             onViewPdf={() => setPdfModalOpen(true)}
             onUploadPdf={handleUploadPdf}
             onExtractFromPdf={handleExtractFromPdf}
+            onRemovePdf={handleRemovePdf}
           />
 
           <ArticleSummaryStrip

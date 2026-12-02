@@ -1,20 +1,18 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { z } from "npm:zod@3.25.76";
-import { assertBodySize, getClientIp, getCorsHeaders, isOriginAllowed, jsonResponse } from "../_shared/http.ts";
-import { decodeBase64ToBytes, hasPdfMagicBytes, sanitizePdfFileName } from "../_shared/pdf.ts";
+import { getClientIp, getCorsHeaders, isOriginAllowed, jsonResponse } from "../_shared/http.ts";
+import { hasPdfMagicBytes, sanitizePdfFileName } from "../_shared/pdf.ts";
 import { enforceRateLimit } from "../_shared/rate-limit.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const MAX_BASE64_CHARS = 24_000_000;
-const MAX_EXTRACT_BODY_BYTES = 28_000_000;
 const RATE_LIMIT_PER_WINDOW = 10;
 const RATE_WINDOW_SECONDS = 60;
-const MAX_PDF_BYTES = 20 * 1024 * 1024;
+const MAX_PDF_BYTES = 15 * 1024 * 1024;
+const STORAGE_BUCKET = "research-pdfs";
 
 const requestSchema = z.object({
-  pdfBase64: z.string().min(1).max(MAX_BASE64_CHARS),
-  fileType: z.string().min(1).max(100),
-  fileName: z.string().min(1).max(256).optional().default("article.pdf"),
+  pdfPath: z.string().min(1).max(1000),
+  fileName: z.string().min(1).max(256).optional(),
 });
 
 const numOrNull = (v: unknown) => (v === null || v === undefined || v === "" ? v : Number(v));
@@ -62,13 +60,16 @@ const extractedSchema = z
     gaps: z.string().nullable().optional(),
     primary_research_question: z.string().nullable().optional(),
     research_questions: z.array(z.string()).optional(),
+    q1: z.string().nullable().optional(),
   })
   .passthrough();
 
 function parseJsonFromModelResponse(content: string) {
-  const jsonMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const jsonStr = jsonMatch ? jsonMatch[1].trim() : content.trim();
-  return JSON.parse(jsonStr);
+  const fenceMatch = content.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if (fenceMatch) return JSON.parse(fenceMatch[1].trim());
+  const objectMatch = content.match(/\{[\s\S]*\}/);
+  if (objectMatch) return JSON.parse(objectMatch[0]);
+  return JSON.parse(content.trim());
 }
 
 async function getAuthenticatedUser(req: Request) {
@@ -100,18 +101,60 @@ async function getAuthenticatedUser(req: Request) {
   return data.user;
 }
 
+const RESPONSE_SCHEMA = {
+  type: "object",
+  properties: {
+    doi: { type: "string", nullable: true },
+    title: { type: "string", nullable: true },
+    abstract: { type: "string", nullable: true },
+    study_id: { type: "string", nullable: true },
+    author: { type: "string", nullable: true },
+    first_author: { type: "string", nullable: true },
+    last_author: { type: "string", nullable: true },
+    universities: { type: "string", nullable: true },
+    publication_place: { type: "string", nullable: true },
+    year: { type: "integer", nullable: true },
+    country: { type: "string", nullable: true },
+    publication_type: { type: "string", nullable: true },
+    study_design: { type: "string", nullable: true },
+    has_pediatric_participants: { type: "string", nullable: true },
+    sample_size: { type: "integer", nullable: true },
+    age_range: { type: "string", nullable: true },
+    amputation_cause: { type: "array", items: { type: "string" } },
+    amputation_level: { type: "array", items: { type: "string" } },
+    pediatric_approach: { type: "string", nullable: true },
+    prosthesis_name: { type: "string", nullable: true },
+    prosthesis_level: { type: "string", nullable: true },
+    dof: { type: "string", nullable: true },
+    control_strategy: { type: "array", items: { type: "string" } },
+    sensors: { type: "array", items: { type: "string" } },
+    feedback_modalities: { type: "array", items: { type: "string" } },
+    manufacturing_method: { type: "string", nullable: true },
+    growth_accommodation: { type: "string", nullable: true },
+    technical_innovation: { type: "string", nullable: true },
+    technical_challenges: { type: "string", nullable: true },
+    setting: { type: "array", items: { type: "string" } },
+    functional_tests: { type: "array", items: { type: "string" } },
+    statistical_tests_performed: { type: "string", nullable: true },
+    statistical_tests_specified: { type: "string", nullable: true },
+    quantitative_results: { type: "string", nullable: true },
+    usage_outcomes: { type: "string", nullable: true },
+    gaps: { type: "string", nullable: true },
+    primary_research_question: { type: "string", nullable: true },
+    research_questions: { type: "array", items: { type: "string" } },
+    q1: { type: "string", nullable: true },
+  },
+};
+
 function buildPrompt() {
   return `You are a research data extraction assistant for pediatric prosthetics systematic reviews.
-Extract structured data from the provided PDF. Return valid JSON only.
-
-Required keys: doi, title, abstract, study_id, author, first_author, last_author, universities, publication_place, year, country, publication_type, study_design, has_pediatric_participants, sample_size, age_range, amputation_cause, amputation_level, pediatric_approach, prosthesis_name, prosthesis_level, dof, control_strategy, sensors, feedback_modalities, manufacturing_method, growth_accommodation, technical_innovation, technical_challenges, setting, functional_tests, statistical_tests_performed, statistical_tests_specified, quantitative_results, usage_outcomes, gaps, primary_research_question, research_questions.
-
-Rules:
-1) Return null for missing scalar values and [] for missing arrays.
-2) For title and abstract, copy verbatim from the paper.
-3) For technical_challenges, always include both challenge and solution in format '- Challenge: ... -> Solution: ...'.
-4) For inferential statistics fields, ignore descriptive stats.
-5) Use only Q1..Q6 labels for research question fields.`;
+Extract structured data from the PDF. Rules:
+1) null for missing scalars, [] for missing arrays.
+2) Copy title and abstract verbatim from the paper.
+3) technical_challenges: "- Challenge: ... -> Solution: ..." format.
+4) Ignore descriptive statistics for inferential statistics fields.
+5) Use Q1..Q6 labels for research_questions entries (e.g. "Q1: What is the sample size?").
+6) q1 must equal the text of the first research question without its label prefix.`;
 }
 
 serve(async (req) => {
@@ -121,7 +164,6 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: getCorsHeaders(req) });
 
   try {
-    assertBodySize(req, MAX_EXTRACT_BODY_BYTES);
     const user = await getAuthenticatedUser(req);
     const clientIp = getClientIp(req);
     const withinLimit = await enforceRateLimit({
@@ -141,18 +183,38 @@ serve(async (req) => {
       return jsonResponse(req, { error: parsed.error.issues[0]?.message || "Invalid request payload." }, 400);
     }
 
-    const { pdfBase64, fileName, fileType } = parsed.data;
-    if (fileType.toLowerCase() !== "application/pdf") {
-      return jsonResponse(req, { error: "Invalid file MIME type. Expected application/pdf." }, 400);
+    const { pdfPath, fileName } = parsed.data;
+    const normalizedFileName = sanitizePdfFileName(fileName ?? pdfPath.split("/").pop() ?? "article.pdf");
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseUrl || !serviceRoleKey) {
+      return jsonResponse(req, { error: "Server misconfiguration." }, 500);
     }
-    const normalizedFileName = sanitizePdfFileName(fileName);
-    const pdfBytes = decodeBase64ToBytes(pdfBase64);
+
+    const pdfFetch = await fetch(
+      `${supabaseUrl}/storage/v1/object/${STORAGE_BUCKET}/${pdfPath}`,
+      { headers: { Authorization: `Bearer ${serviceRoleKey}` } },
+    );
+    if (!pdfFetch.ok) {
+      return jsonResponse(req, { error: "Could not access the PDF file." }, 404);
+    }
+    const pdfArrayBuffer = await pdfFetch.arrayBuffer();
+    const pdfBytes = new Uint8Array(pdfArrayBuffer);
+
     if (pdfBytes.byteLength > MAX_PDF_BYTES) {
       return jsonResponse(req, { error: "PDF too large for extraction." }, 413);
     }
     if (!hasPdfMagicBytes(pdfBytes)) {
       return jsonResponse(req, { error: "Invalid PDF file signature." }, 400);
     }
+
+    let binary = "";
+    const chunkSize = 8192;
+    for (let i = 0; i < pdfBytes.byteLength; i += chunkSize) {
+      binary += String.fromCharCode(...pdfBytes.subarray(i, i + chunkSize));
+    }
+    const pdfBase64 = btoa(binary);
 
     const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
     if (!GEMINI_API_KEY) {
@@ -166,7 +228,7 @@ serve(async (req) => {
     const timeoutId = setTimeout(() => controller.abort(), 60_000);
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -182,7 +244,11 @@ serve(async (req) => {
               ],
             },
           ],
-          generationConfig: { temperature: 0 },
+          generationConfig: {
+            temperature: 0,
+            responseMimeType: "application/json",
+            responseSchema: RESPONSE_SCHEMA,
+          },
         }),
       },
     );
@@ -194,15 +260,20 @@ serve(async (req) => {
         return jsonResponse(req, { error: "Gemini authorization/quota error. Verify key and billing." }, 403);
       }
       if (response.status === 404) {
-        return jsonResponse(req, { error: "Configured Gemini model is unavailable." }, 502);
+        const errorText = await response.text();
+        console.error("Gemini 404 error body:", errorText);
+        return jsonResponse(req, { error: "Configured Gemini model is unavailable.", detail: errorText.slice(0, 300) }, 502);
       }
       const errorText = await response.text();
       console.error("Gemini API error:", response.status, errorText);
-      return jsonResponse(req, { error: "AI extraction failed." }, 502);
+      return jsonResponse(req, { error: `Gemini ${response.status}: ${errorText.slice(0, 500)}` }, 502);
     }
 
     const aiData = await response.json();
-    const content = aiData?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? "").join("\n").trim() ?? "";
+    const content = aiData?.candidates?.[0]?.content?.parts
+      ?.filter((part: { thought?: boolean }) => !part.thought)
+      ?.map((part: { text?: string }) => part.text ?? "")
+      .join("\n").trim() ?? "";
     if (!content) return jsonResponse(req, { error: "Empty response from model." }, 502);
 
     let extractedUnknown: unknown;
