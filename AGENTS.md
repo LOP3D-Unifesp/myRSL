@@ -133,6 +133,14 @@ All four must pass. Push to `main` triggers automatic deployment to GitHub Pages
 
 ---
 
+## Git Workflow
+
+- **Never push directly to `main`** — always create a branch, open a PR, and let CI pass before merging
+- Branch naming: use a descriptive prefix (e.g. `fix/`, `feat/`, `chore/`)
+- CI checks typecheck, lint, test, and build — all must pass before merging
+
+---
+
 ## What NOT to Do
 
 - **Do not add Prettier** — there is no Prettier config and the team is not using it
