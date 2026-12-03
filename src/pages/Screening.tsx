@@ -1,17 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, FilePlus2, ListChecks, Loader2, Quote, Search, SlidersHorizontal, Upload } from "lucide-react";
+import { Copy, ExternalLink, FilePlus2, ListChecks, Loader2, Quote, Search, SlidersHorizontal, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import PageHeader from "@/components/layout/PageHeader";
+import BulkActionBar from "@/components/screening/BulkActionBar";
 import DecisionDialog from "@/components/screening/DecisionDialog";
+import DuplicatesDialog from "@/components/screening/DuplicatesDialog";
 import ImportDialog from "@/components/screening/ImportDialog";
 import { useAuthUserId } from "@/contexts/auth-user-id";
 import { articleKeys, protocolKeys, screeningKeys } from "@/lib/article-query-keys";
@@ -20,16 +24,19 @@ import { fetchProtocolCriteria } from "@/lib/protocol";
 import {
   SCREENING_STATUSES,
   SCREENING_STATUS_LABELS,
+  buildSourceCounts,
   enrichScreeningRecords,
   fetchScreeningRecords,
   isScreeningStatus,
   linkRecordToArticle,
+  saveBulkScreeningDecision,
   saveScreeningDecision,
   suggestStudyId,
   type ScreeningDecision,
   type ScreeningRecord,
   type ScreeningStatus,
 } from "@/lib/screening";
+import { findDuplicateGroups } from "@/lib/screening-duplicates";
 import type { ParsifalImportResult } from "@/lib/screening-import";
 
 const PAGE_SIZE = 25;
@@ -74,6 +81,9 @@ const Screening = () => {
   );
   const [decidingId, setDecidingId] = useState<string | null>(null);
   const [fetchingCitations, setFetchingCitations] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [duplicatesOpen, setDuplicatesOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
 
   const { data: records = [], isLoading } = useQuery({ queryKey: screeningKeys.records(userId), queryFn: fetchScreeningRecords, enabled: Boolean(userId) });
@@ -90,6 +100,8 @@ const Screening = () => {
     for (const record of records) if (isScreeningStatus(record.status)) result[record.status] += 1;
     return result;
   }, [records]);
+
+  const sourceCounts = useMemo(() => buildSourceCounts(records), [records]);
 
   const sources = useMemo(
     () => Array.from(new Set(records.map((record) => record.source_database).filter(Boolean) as string[])).sort(),
@@ -133,6 +145,13 @@ const Screening = () => {
       return byTitle(x, y);
     });
   }, [records, status, source, search, yearFrom, yearTo, criterionFilter, articleFilter, sort]);
+
+  // The selection only makes sense for the list it was made on.
+  useEffect(() => {
+    setSelected(new Set());
+  }, [status, source, search, yearFrom, yearTo, criterionFilter, articleFilter]);
+
+  const duplicateGroups = useMemo(() => (duplicatesOpen ? findDuplicateGroups(records) : []), [duplicatesOpen, records]);
 
   const advancedFiltersCount =
     (source !== "all" ? 1 : 0)
@@ -216,6 +235,63 @@ const Screening = () => {
     }
   };
 
+  const selectedRecords = useMemo(() => records.filter((record) => selected.has(record.id)), [records, selected]);
+  const allFilteredSelected = filtered.length > 0 && filtered.every((record) => selected.has(record.id));
+
+  const getBulkImpact = (target: ScreeningStatus) => ({
+    decided: selectedRecords.filter((record) => record.status !== "unclassified" && record.status !== target).length,
+    linked: selectedRecords.filter((record) => record.status === "accepted" && record.article_id && target !== "accepted").length,
+  });
+
+  const applyBulk = async (targets: ScreeningRecord[], decisionStatus: ScreeningStatus, criterionCode: string | null) => {
+    setBulkBusy(true);
+    try {
+      const count = await saveBulkScreeningDecision(
+        targets.map((record) => ({ id: record.id, status: record.status, article_id: record.article_id })),
+        { status: decisionStatus, criterion_code: criterionCode },
+      );
+      await refresh();
+      setSelected(new Set());
+      toast.success(`${count} records marked as ${SCREENING_STATUS_LABELS[decisionStatus].toLowerCase()}.`);
+    } catch {
+      toast.error("Failed to update the selected records.");
+      throw new Error("bulk failed");
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleBulkApply = async (decisionStatus: ScreeningStatus, criterionCode: string | null) => {
+    try {
+      await applyBulk(selectedRecords, decisionStatus, criterionCode);
+    } catch {
+      // already reported with a toast
+    }
+  };
+
+  const handleApplyDuplicates = async (targets: { id: string }[]) => {
+    const ids = new Set(targets.map((target) => target.id));
+    await applyBulk(records.filter((record) => ids.has(record.id)), "duplicate", null);
+  };
+
+  const togglePage = (checked: boolean) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const record of pageRows) {
+        if (checked) next.add(record.id);
+        else next.delete(record.id);
+      }
+      return next;
+    });
+
+  const toggleRow = (id: string, checked: boolean) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
   const handleImported = (result: ParsifalImportResult) => {
     refresh();
     toast.success(`Import complete: ${result.inserted} new, ${result.updated} updated, ${result.linked} linked to articles${result.failed ? `, ${result.failed} failed` : ""}.`);
@@ -252,6 +328,9 @@ const Screening = () => {
         titleIcon={<ListChecks className="h-6 w-6" />}
         actions={(
           <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setDuplicatesOpen(true)} disabled={records.length === 0}>
+              <Copy className="mr-2 h-4 w-4" />Find duplicates
+            </Button>
             <Button variant="outline" onClick={handleFetchCitations} disabled={fetchingCitations || records.length === 0}>
               {fetchingCitations ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Quote className="mr-2 h-4 w-4" />}Fetch citations
             </Button>
@@ -281,6 +360,17 @@ const Screening = () => {
           </button>
         ))}
       </div>
+
+      {sources.length > 1 ? (
+        <Tabs value={source} onValueChange={(value) => { setSource(value); setPage(1); }}>
+          <TabsList className="h-auto flex-wrap justify-start">
+            <TabsTrigger value="all">All sources ({records.length})</TabsTrigger>
+            {sources.map((name) => (
+              <TabsTrigger key={name} value={name}>{name} ({sourceCounts.get(name)?.total ?? 0})</TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      ) : null}
 
       <Card>
         <CardContent className="space-y-4 pt-6">
@@ -390,6 +480,18 @@ const Screening = () => {
             <p className="text-sm text-muted-foreground">{filtered.length} of {records.length} records</p>
           ) : null}
 
+          <BulkActionBar
+            selectedCount={selected.size}
+            filteredCount={filtered.length}
+            allFilteredSelected={allFilteredSelected}
+            criteria={criteria}
+            busy={bulkBusy}
+            getImpact={getBulkImpact}
+            onSelectAllFiltered={() => setSelected(new Set(filtered.map((record) => record.id)))}
+            onClear={() => setSelected(new Set())}
+            onApply={handleBulkApply}
+          />
+
           {records.length === 0 && !isLoading ? (
             <div className="rounded-md border border-dashed px-4 py-10 text-center">
               <p className="font-medium">No records yet</p>
@@ -404,6 +506,13 @@ const Screening = () => {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-10">
+                    <Checkbox
+                      aria-label="Select all on this page"
+                      checked={pageRows.length > 0 && pageRows.every((record) => selected.has(record.id))}
+                      onCheckedChange={(checked) => togglePage(checked === true)}
+                    />
+                  </TableHead>
                   <TableHead>Title</TableHead>
                   <TableHead>Database</TableHead>
                   <TableHead>Year</TableHead>
@@ -417,7 +526,14 @@ const Screening = () => {
                 {pageRows.map((record) => {
                   const recordStatus = isScreeningStatus(record.status) ? record.status : "unclassified";
                   return (
-                    <TableRow key={record.id}>
+                    <TableRow key={record.id} data-state={selected.has(record.id) ? "selected" : undefined}>
+                      <TableCell>
+                        <Checkbox
+                          aria-label={`Select ${record.title ?? "record"}`}
+                          checked={selected.has(record.id)}
+                          onCheckedChange={(checked) => toggleRow(record.id, checked === true)}
+                        />
+                      </TableCell>
                       <TableCell className="max-w-md">
                         <button type="button" className="line-clamp-2 text-left font-medium hover:underline" onClick={() => setDecidingId(record.id)}>
                           {record.title ?? "(no title)"}
@@ -479,6 +595,7 @@ const Screening = () => {
         onNext={nextId ? () => setDecidingId(nextId) : null}
         onSaved={handleSavedAndNext}
       />
+      <DuplicatesDialog open={duplicatesOpen} groups={duplicateGroups} onOpenChange={setDuplicatesOpen} onApply={handleApplyDuplicates} />
       <ImportDialog open={importOpen} criteria={criteria} onOpenChange={setImportOpen} onImported={handleImported} />
     </div>
   );

@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   fetchRecordsMock: vi.fn(),
   fetchCriteriaMock: vi.fn(),
   saveDecisionMock: vi.fn(),
+  saveBulkMock: vi.fn(),
   createArticleMock: vi.fn(),
   linkMock: vi.fn(),
 }));
@@ -19,6 +20,7 @@ vi.mock("@/lib/screening", async () => {
     ...actual,
     fetchScreeningRecords: mocks.fetchRecordsMock,
     saveScreeningDecision: mocks.saveDecisionMock,
+    saveBulkScreeningDecision: mocks.saveBulkMock,
     linkRecordToArticle: mocks.linkMock,
   };
 });
@@ -132,5 +134,24 @@ describe("Screening page", () => {
       is_draft: true,
     });
     await waitFor(() => expect(mocks.linkMock).toHaveBeenCalledWith("r1", "article-9"));
+  });
+
+  it("applies a bulk decision to the selected records", async () => {
+    mocks.saveBulkMock.mockResolvedValue(2);
+    renderPage();
+    const first = (await screen.findByText("First accepted")).closest("tr") as HTMLElement;
+    const third = screen.getByText("Third duplicate").closest("tr") as HTMLElement;
+    fireEvent.click(within(first).getByRole("checkbox"));
+    fireEvent.click(within(third).getByRole("checkbox"));
+
+    expect(await screen.findByText("2 selected")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    // both records already have a different decision, so the batch asks for confirmation first
+    fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
+
+    await waitFor(() => expect(mocks.saveBulkMock).toHaveBeenCalled());
+    const [targets, decision] = mocks.saveBulkMock.mock.calls[0];
+    expect(targets.map((t: { id: string }) => t.id).sort()).toEqual(["r1", "r3"]);
+    expect(decision).toEqual({ status: "duplicate", criterion_code: null });
   });
 });

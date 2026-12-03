@@ -16,11 +16,29 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import DatabaseDialog from "@/components/protocol/DatabaseDialog";
 import { useProtocolDatabaseFiles } from "@/hooks/useProtocolDatabases";
 import type { ProtocolDatabase, ProtocolDatabaseWriteInput } from "@/lib/protocol";
+import type { SourceCounts } from "@/lib/screening";
 
 type Props = {
   databases: ProtocolDatabase[];
+  sourceCounts?: Map<string, SourceCounts>;
   onSave: (input: ProtocolDatabaseWriteInput, id?: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+};
+
+const ImportedCounts = ({ counts }: { counts?: SourceCounts }) => {
+  if (!counts) return <span className="text-muted-foreground">0</span>;
+  const parts = [
+    counts.unclassified ? `${counts.unclassified} pending` : null,
+    counts.accepted ? `${counts.accepted} accepted` : null,
+    counts.rejected ? `${counts.rejected} rejected` : null,
+    counts.duplicate ? `${counts.duplicate} duplicate` : null,
+  ].filter(Boolean);
+  return (
+    <div>
+      <p className="font-medium">{counts.total.toLocaleString()}</p>
+      {parts.length > 0 ? <p className="text-xs text-muted-foreground">{parts.join(" · ")}</p> : null}
+    </div>
+  );
 };
 
 type FileBadgeProps = { databaseId: string; onClick: () => void };
@@ -35,7 +53,7 @@ const FileBadge = ({ databaseId, onClick }: FileBadgeProps) => {
   );
 };
 
-const DatabasesTab = ({ databases, onSave, onDelete }: Props) => {
+const DatabasesTab = ({ databases, sourceCounts, onSave, onDelete }: Props) => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<ProtocolDatabase | null>(null);
   const [removing, setRemoving] = useState<ProtocolDatabase | null>(null);
@@ -65,6 +83,7 @@ const DatabasesTab = ({ databases, onSave, onDelete }: Props) => {
               <TableHead>Database</TableHead>
               <TableHead>Search date</TableHead>
               <TableHead className="text-right">Results</TableHead>
+              <TableHead>Imported</TableHead>
               <TableHead>Search field</TableHead>
               <TableHead>Search string</TableHead>
               <TableHead>Imports</TableHead>
@@ -85,6 +104,9 @@ const DatabasesTab = ({ databases, onSave, onDelete }: Props) => {
                   </TableCell>
                   <TableCell>{database.searched_at ?? "-"}</TableCell>
                   <TableCell className="text-right">{database.results_count?.toLocaleString() ?? "-"}</TableCell>
+                  <TableCell>
+                    <ImportedCounts counts={sourceCounts?.get(database.name)} />
+                  </TableCell>
                   <TableCell className="max-w-[120px] truncate text-xs text-muted-foreground" title={database.search_field ?? undefined}>
                     {database.search_field || "-"}
                     {database.language_filtered ? <span className="ml-1 text-[10px] text-muted-foreground/70">(lang)</span> : null}

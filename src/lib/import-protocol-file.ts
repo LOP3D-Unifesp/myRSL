@@ -4,6 +4,7 @@ import { inActiveReview } from "@/lib/articles";
 import type { Database } from "@/integrations/supabase/types";
 import { detectAndParse } from "@/lib/bib-parsers";
 import { normalizeDoi } from "@/lib/doi";
+import { normalizeTitle } from "@/lib/screening-duplicates";
 
 export type ImportResult = {
   total: number;
@@ -22,10 +23,6 @@ function guessFileType(filename: string): string {
   if (ext === 'ris') return 'ris';
   if (ext === 'csv') return 'csv';
   return 'other';
-}
-
-function normalizeTitle(title: string): string {
-  return title.toLowerCase().replace(/[^\w\s]/g, '').replace(/\s+/g, ' ').trim();
 }
 
 // ── Main export ───────────────────────────────────────────────────────────────
