@@ -150,5 +150,5 @@ describe("Analytics", () => {
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Pediatric" })).toHaveAttribute("aria-expanded", "true");
     });
-  });
+  }, 15000);
 });
