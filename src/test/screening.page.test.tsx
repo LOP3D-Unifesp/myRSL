@@ -158,6 +158,10 @@ describe("Screening page", () => {
 
 describe("Screening card", () => {
   it("shows the full abstract and saves a new decision in place", async () => {
+    // jsdom lacks the pointer/scroll APIs Radix Select relies on
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+    window.HTMLElement.prototype.hasPointerCapture = vi.fn();
+    window.HTMLElement.prototype.releasePointerCapture = vi.fn();
     mocks.fetchCriteriaMock.mockResolvedValue([
       { id: "c1", review_id: "rev", kind: "inclusion", code: "IC1", text: "Reports on control", position: 0 },
     ]);
@@ -170,8 +174,9 @@ describe("Screening card", () => {
 
     expect(within(card).getByRole("button", { name: "Save decision" })).toBeDisabled();
     fireEvent.click(within(card).getByRole("button", { name: "Accept" }));
-    // the full text of each inclusion criterion is listed, not truncated
-    fireEvent.click(within(card).getByLabelText(/Reports on control/));
+    // the criterion is a dropdown whose options carry the full text
+    fireEvent.keyDown(within(card).getByRole("combobox", { name: "Inclusion criterion" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("option", { name: /IC1 - Reports on control/ }));
     fireEvent.click(within(card).getByRole("button", { name: "Save decision" }));
     await waitFor(() => expect(mocks.saveDecisionMock).toHaveBeenCalledWith("r9", { status: "accepted", criterion_code: "IC1", comments: null }, "unclassified", null));
   });

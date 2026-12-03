@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ProtocolCriterion } from "@/lib/protocol";
 import {
@@ -178,31 +179,27 @@ const ScreeningRecordCard = ({ record, criteria, selected, onSelectedChange, onS
           </div>
 
           {kind ? (
-            <fieldset className="space-y-1.5">
-              <legend className="px-1 text-sm font-medium text-muted-foreground">
-                {kind === "inclusion" ? "Which inclusion criterion?" : "Which exclusion criterion?"}
-              </legend>
-              <div className="space-y-1">
-                {options.map((item) => (
-                  <label
-                    key={item.code}
-                    className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2 text-sm leading-snug transition-colors hover:bg-muted/40 ${criterion === item.code ? "border-primary/50 bg-primary/5" : "border-border/60"}`}
-                  >
-                    <input
-                      type="radio"
-                      name={`criterion-${record.id}`}
-                      className="mt-1"
-                      checked={criterion === item.code}
-                      onChange={() => setCriterion(item.code)}
-                    />
-                    <span><span className="font-semibold">{item.code}</span> - {item.text}</span>
-                  </label>
-                ))}
-                {criterion !== NO_CRITERION ? (
-                  <Button variant="link" className="h-auto p-0 text-sm" onClick={() => setCriterion(NO_CRITERION)}>Clear criterion</Button>
-                ) : null}
-              </div>
-            </fieldset>
+            <div className="space-y-1.5">
+              <span className="px-1 text-sm font-medium text-muted-foreground">
+                {kind === "inclusion" ? "Inclusion criterion" : "Exclusion criterion"}
+              </span>
+              <Select value={criterion} onValueChange={setCriterion}>
+                <SelectTrigger
+                  className="h-auto min-h-10 whitespace-normal py-2 text-left leading-snug [&>span]:line-clamp-none"
+                  aria-label={kind === "inclusion" ? "Inclusion criterion" : "Exclusion criterion"}
+                >
+                  <SelectValue placeholder="Select a criterion" />
+                </SelectTrigger>
+                <SelectContent className="max-w-[min(42rem,92vw)]">
+                  <SelectItem value={NO_CRITERION} className="items-start whitespace-normal py-2 leading-snug">Not specified</SelectItem>
+                  {options.map((item) => (
+                    <SelectItem key={item.code} value={item.code} className="items-start whitespace-normal py-2 leading-snug">
+                      <span className="font-semibold">{item.code}</span> - {item.text}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           ) : null}
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">

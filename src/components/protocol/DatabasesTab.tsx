@@ -12,7 +12,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Card, CardContent } from "@/components/ui/card";
+import { StatusBadge } from "@/components/article/StatusBadge";
 import DatabaseDialog from "@/components/protocol/DatabaseDialog";
 import { useProtocolDatabaseFiles } from "@/hooks/useProtocolDatabases";
 import type { ProtocolDatabase, ProtocolDatabaseWriteInput } from "@/lib/protocol";
@@ -25,18 +26,28 @@ type Props = {
   onDelete: (id: string) => Promise<void>;
 };
 
-const ImportedCounts = ({ counts }: { counts?: SourceCounts }) => {
-  if (!counts) return <span className="text-muted-foreground">0</span>;
-  const parts = [
-    counts.unclassified ? `${counts.unclassified} pending` : null,
-    counts.accepted ? `${counts.accepted} accepted` : null,
-    counts.rejected ? `${counts.rejected} rejected` : null,
-    counts.duplicate ? `${counts.duplicate} duplicate` : null,
-  ].filter(Boolean);
+const STATUS_PARTS: Array<{ key: "unclassified" | "accepted" | "rejected" | "duplicate"; label: string; tone: "pending" | "accepted" | "rejected" | "draft" }> = [
+  { key: "unclassified", label: "pending", tone: "pending" },
+  { key: "accepted", label: "accepted", tone: "accepted" },
+  { key: "rejected", label: "rejected", tone: "rejected" },
+  { key: "duplicate", label: "duplicate", tone: "draft" },
+];
+
+const Stat = ({ label, value, hint }: { label: string; value: string; hint?: string }) => (
+  <div className="min-w-24">
+    <p className="text-sm text-muted-foreground">{label}</p>
+    <p className="text-2xl font-semibold leading-tight">{value}</p>
+    {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+  </div>
+);
+
+const ImportedStatuses = ({ counts }: { counts?: SourceCounts }) => {
+  if (!counts) return null;
   return (
-    <div>
-      <p className="font-medium">{counts.total.toLocaleString()}</p>
-      {parts.length > 0 ? <p className="text-xs text-muted-foreground">{parts.join(" · ")}</p> : null}
+    <div className="flex flex-wrap gap-1.5">
+      {STATUS_PARTS.filter((part) => counts[part.key] > 0).map((part) => (
+        <StatusBadge key={part.key} tone={part.tone}>{`${counts[part.key]} ${part.label}`}</StatusBadge>
+      ))}
     </div>
   );
 };
@@ -77,48 +88,26 @@ const DatabasesTab = ({ databases, sourceCounts, onSave, onDelete }: Props) => {
           <Button className="mt-4" onClick={() => openDialog(null)}><Plus className="mr-1 h-4 w-4" />Add database</Button>
         </div>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Database</TableHead>
-              <TableHead>Search date</TableHead>
-              <TableHead className="text-right">Results</TableHead>
-              <TableHead>Imported</TableHead>
-              <TableHead>Search field</TableHead>
-              <TableHead>Search string</TableHead>
-              <TableHead>Imports</TableHead>
-              <TableHead className="w-24" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {databases.map((database) => (
-                <TableRow key={database.id}>
-                  <TableCell className="font-medium">
-                    {database.url ? (
-                      <a href={database.url} target="_blank" rel="noreferrer" className="underline">
-                        {database.name}
-                      </a>
-                    ) : (
-                      database.name
-                    )}
-                  </TableCell>
-                  <TableCell>{database.searched_at ?? "-"}</TableCell>
-                  <TableCell className="text-right">{database.results_count?.toLocaleString() ?? "-"}</TableCell>
-                  <TableCell>
-                    <ImportedCounts counts={sourceCounts?.get(database.name)} />
-                  </TableCell>
-                  <TableCell className="max-w-[120px] truncate text-xs text-muted-foreground" title={database.search_field ?? undefined}>
-                    {database.search_field || "-"}
-                    {database.language_filtered ? <span className="ml-1 text-[10px] text-muted-foreground/70">(lang)</span> : null}
-                  </TableCell>
-                  <TableCell className="max-w-xs truncate font-mono text-xs text-muted-foreground" title={database.search_string ?? undefined}>
-                    {database.search_string || "-"}
-                  </TableCell>
-                  <TableCell>
-                    <FileBadge databaseId={database.id} onClick={() => openDialog(database)} />
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-1">
+        <div className="space-y-3" role="list">
+          {databases.map((database) => {
+            const counts = sourceCounts?.get(database.name);
+            return (
+              <Card key={database.id} role="listitem" className="border-border/70 bg-card/80 shadow-sm transition-shadow hover:shadow-md">
+                <CardContent className="space-y-4 py-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <h3 className="text-lg font-semibold">
+                        {database.url ? (
+                          <a href={database.url} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">
+                            {database.name}
+                          </a>
+                        ) : (
+                          database.name
+                        )}
+                      </h3>
+                      <FileBadge databaseId={database.id} onClick={() => openDialog(database)} />
+                    </div>
+                    <div className="flex shrink-0 gap-1">
                       <Button variant="ghost" size="icon" aria-label={`Edit ${database.name}`} onClick={() => openDialog(database)}>
                         <Pencil className="h-4 w-4" />
                       </Button>
@@ -126,11 +115,39 @@ const DatabasesTab = ({ databases, sourceCounts, onSave, onDelete }: Props) => {
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
-                  </TableCell>
-                </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                  </div>
+
+                  <div className="flex flex-wrap items-start gap-x-8 gap-y-3">
+                    <Stat label="Results" value={database.results_count?.toLocaleString() ?? "-"} hint="found in the search" />
+                    <Stat label="Imported" value={(counts?.total ?? 0).toLocaleString()} hint="in screening" />
+                    <div className="min-w-24">
+                      <p className="text-sm text-muted-foreground">Search date</p>
+                      <p className="text-base font-medium">{database.searched_at ?? "-"}</p>
+                    </div>
+                    <div className="min-w-24">
+                      <p className="text-sm text-muted-foreground">Search field</p>
+                      <p className="text-base font-medium">
+                        {database.search_field || "-"}
+                        {database.language_filtered ? <span className="ml-1 text-xs text-muted-foreground">(language filter)</span> : null}
+                      </p>
+                    </div>
+                  </div>
+
+                  <ImportedStatuses counts={counts} />
+
+                  {database.search_string ? (
+                    <div className="space-y-1">
+                      <p className="text-sm text-muted-foreground">Search string</p>
+                      <p className="line-clamp-3 rounded-md border border-border/60 bg-muted/30 px-3 py-2 font-mono text-xs leading-relaxed" title={database.search_string}>
+                        {database.search_string}
+                      </p>
+                    </div>
+                  ) : null}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
       )}
 
       <DatabaseDialog
