@@ -78,6 +78,7 @@ const Analytics = () => {
   const [openSections, setOpenSections] = useState<string[]>([ANALYTICS_SECTIONS.cross, ANALYTICS_SECTIONS.overview]);
   const [highlightedTarget, setHighlightedTarget] = useState<string | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
+  const activateTimerRef = useRef<number | null>(null);
   const { data: articles = [], isLoading } = useQuery({
     queryKey: articleKeys.all(userId),
     queryFn: fetchArticles,
@@ -184,7 +185,9 @@ const Analytics = () => {
 
   const activateTarget = useCallback((targetId: string, accordionSection: string) => {
     setOpenSections((previous) => (previous.includes(accordionSection) ? previous : [...previous, accordionSection]));
-    window.setTimeout(() => {
+    if (activateTimerRef.current != null) window.clearTimeout(activateTimerRef.current);
+    activateTimerRef.current = window.setTimeout(() => {
+      activateTimerRef.current = null;
       const element = document.getElementById(targetId);
       if (!element) return;
       element.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -201,6 +204,9 @@ const Analytics = () => {
     return () => {
       if (highlightTimerRef.current != null) {
         window.clearTimeout(highlightTimerRef.current);
+      }
+      if (activateTimerRef.current != null) {
+        window.clearTimeout(activateTimerRef.current);
       }
     };
   }, []);
