@@ -133,6 +133,19 @@ All four must pass. Push to `main` triggers automatic deployment to GitHub Pages
 
 ---
 
+## Database Migrations Workflow
+
+1. Write the file in `supabase/migrations/` (`npm run supabase:migrate:new`).
+2. **Apply it to the local Docker database first** (a dump of production, port 54322) and test the app against it:
+   `docker exec -i supabase_db_jjthonughzxmdaqasbmy psql -U postgres -d postgres < supabase/migrations/<file>.sql`
+3. Regenerate types from the local database: `npx supabase gen types typescript --local`.
+4. Apply to the **remote** project only when the user asks, and **before** merging the PR that depends on it. Verify with a read-only query afterwards.
+5. List pending migrations in the PR description.
+
+The remote apply is done by the agent when the user requests it (the user is not expected to run Supabase commands).
+
+---
+
 ## Git Workflow
 
 - **Never push directly to `main`** — always create a branch, open a PR, and let CI pass before merging
