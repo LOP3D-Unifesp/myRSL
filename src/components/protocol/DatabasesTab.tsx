@@ -72,12 +72,7 @@ const DatabasesTab = ({ databases, onSave, onDelete }: Props) => {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {databases.map((database) => {
-              const db = database as ProtocolDatabase & {
-                search_field?: string | null;
-                language_filtered?: boolean;
-              };
-              return (
+            {databases.map((database) => (
                 <TableRow key={database.id}>
                   <TableCell className="font-medium">
                     {database.url ? (
@@ -90,9 +85,9 @@ const DatabasesTab = ({ databases, onSave, onDelete }: Props) => {
                   </TableCell>
                   <TableCell>{database.searched_at ?? "-"}</TableCell>
                   <TableCell className="text-right">{database.results_count?.toLocaleString() ?? "-"}</TableCell>
-                  <TableCell className="max-w-[120px] truncate text-xs text-muted-foreground" title={db.search_field ?? undefined}>
-                    {db.search_field || "-"}
-                    {db.language_filtered ? <span className="ml-1 text-[10px] text-muted-foreground/70">(lang)</span> : null}
+                  <TableCell className="max-w-[120px] truncate text-xs text-muted-foreground" title={database.search_field ?? undefined}>
+                    {database.search_field || "-"}
+                    {database.language_filtered ? <span className="ml-1 text-[10px] text-muted-foreground/70">(lang)</span> : null}
                   </TableCell>
                   <TableCell className="max-w-xs truncate font-mono text-xs text-muted-foreground" title={database.search_string ?? undefined}>
                     {database.search_string || "-"}
@@ -111,8 +106,7 @@ const DatabasesTab = ({ databases, onSave, onDelete }: Props) => {
                     </div>
                   </TableCell>
                 </TableRow>
-              );
-            })}
+            ))}
           </TableBody>
         </Table>
       )}

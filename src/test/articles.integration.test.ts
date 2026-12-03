@@ -20,10 +20,12 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import { createArticle, updateArticle } from "@/lib/articles";
+import { setActiveReviewId } from "@/lib/active-review";
 
 describe("articles integration with supabase client", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    setActiveReviewId("review-1");
 
     mocks.getUserMock.mockResolvedValue({
       data: { user: { id: "user-1" } },

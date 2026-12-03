@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { protocolKeys, articleKeys } from "@/lib/article-query-keys";
+import { protocolKeys, screeningKeys } from "@/lib/article-query-keys";
 import {
   fetchProtocolDatabases,
   fetchProtocolDatabaseFiles,
@@ -33,7 +33,8 @@ export function useImportProtocolFile(databaseId: string, databaseName: string) 
     mutationFn: (file: File) => importProtocolFile(file, databaseId, databaseName),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: protocolKeys.databaseFiles(userId, databaseId) });
-      void qc.invalidateQueries({ queryKey: articleKeys.all(userId) });
+      void qc.invalidateQueries({ queryKey: protocolKeys.databases(userId) });
+      void qc.invalidateQueries({ queryKey: screeningKeys.records(userId) });
     },
   });
 }
@@ -41,10 +42,13 @@ export function useImportProtocolFile(databaseId: string, databaseName: string) 
 export function useDeleteProtocolDatabaseFile(databaseId: string) {
   const userId = useAuthUserId();
   const qc = useQueryClient();
-  return useMutation<void, Error, { id: string; storagePath: string }>({
-    mutationFn: ({ id, storagePath }) => deleteProtocolDatabaseFile(id, storagePath),
-    onSuccess: () => {
+  return useMutation<void, Error, { id: string; storagePath: string; deleteRecords?: boolean }>({
+    mutationFn: ({ id, storagePath, deleteRecords }) => deleteProtocolDatabaseFile(id, storagePath, deleteRecords),
+    onSuccess: (_, { deleteRecords }) => {
       void qc.invalidateQueries({ queryKey: protocolKeys.databaseFiles(userId, databaseId) });
+      if (deleteRecords) {
+        void qc.invalidateQueries({ queryKey: screeningKeys.records(userId) });
+      }
     },
   });
 }

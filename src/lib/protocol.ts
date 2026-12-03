@@ -72,20 +72,7 @@ export const protocolDatabaseWriteSchema = z.object({
   search_notes: z.string().max(5000).nullable().optional(),
 });
 
-export type ProtocolDatabaseFile = {
-  id: string;
-  review_id: string;
-  database_id: string;
-  user_id: string;
-  file_name: string;
-  storage_path: string;
-  file_type: string;
-  records_total: number | null;
-  records_imported: number | null;
-  records_skipped: number | null;
-  records_crossdb: number | null;
-  uploaded_at: string;
-};
+export type ProtocolDatabaseFile = Database["public"]["Tables"]["protocol_database_files"]["Row"];
 
 export type ProtocolWriteInput = z.infer<typeof protocolWriteSchema>;
 export type ProtocolListsInput = z.infer<typeof protocolListsSchema>;
@@ -174,21 +161,32 @@ export async function saveProtocolLists(input: ProtocolListsInput): Promise<void
 }
 
 export async function fetchProtocolDatabaseFiles(databaseId: string): Promise<ProtocolDatabaseFile[]> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from("protocol_database_files")
     .select("*")
     .eq("database_id", databaseId)
     .order("uploaded_at", { ascending: false });
   if (error) throw error;
-  return (data ?? []) as ProtocolDatabaseFile[];
+  return data ?? [];
 }
 
-export async function deleteProtocolDatabaseFile(id: string, storagePath: string): Promise<void> {
+export async function deleteProtocolDatabaseFile(
+  id: string,
+  storagePath: string,
+  deleteRecords = false,
+): Promise<void> {
   const { error: storageError } = await supabase.storage.from("protocol-files").remove([storagePath]);
   if (storageError) throw storageError;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error } = await (supabase as any).from("protocol_database_files").delete().eq("id", id);
+  if (deleteRecords) {
+    // Remove only unclassified screening records from this file — keep accepted/rejected decisions
+    const { error: srError } = await supabase
+      .from("screening_records")
+      .delete()
+      .eq("source_file_id", id)
+      .eq("status", "unclassified");
+    if (srError) throw srError;
+  }
+  const { error } = await supabase.from("protocol_database_files").delete().eq("id", id);
   if (error) throw error;
 }
 

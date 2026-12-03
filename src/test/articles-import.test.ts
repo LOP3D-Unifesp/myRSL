@@ -5,6 +5,7 @@ import { ARTICLE_EXPORT_HEADERS } from "@/lib/articles-export";
 const mocks = vi.hoisted(() => ({
   fromMock: vi.fn(),
   selectMock: vi.fn(),
+  eqMock: vi.fn(),
   insertMock: vi.fn(),
   getUserMock: vi.fn(),
 }));
@@ -19,6 +20,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import { executeArticlesExcelImport, previewArticlesExcelImport, type ImportPreview } from "@/lib/articles-import";
+import { setActiveReviewId } from "@/lib/active-review";
 
 function createExcelFile(rows: Array<Record<string, unknown>>, fileName = "articles-export.xlsx"): File {
   const worksheet = XLSX.utils.json_to_sheet(rows, { header: ARTICLE_EXPORT_HEADERS });
@@ -32,11 +34,14 @@ function createExcelFile(rows: Array<Record<string, unknown>>, fileName = "artic
 
 describe("articles import", () => {
   beforeEach(() => {
+    setActiveReviewId("review-1");
     mocks.fromMock.mockReset();
     mocks.selectMock.mockReset();
+    mocks.eqMock.mockReset();
     mocks.insertMock.mockReset();
     mocks.getUserMock.mockReset();
 
+    mocks.selectMock.mockReturnValue({ eq: mocks.eqMock });
     mocks.fromMock.mockImplementation(() => ({
       select: mocks.selectMock,
       insert: mocks.insertMock,
@@ -44,7 +49,7 @@ describe("articles import", () => {
   });
 
   it("builds preview with normalized values and duplicate classification", async () => {
-    mocks.selectMock.mockResolvedValue({
+    mocks.eqMock.mockResolvedValue({
       data: [{ doi: "10.1000/abc", study_id: "S-EXISTING" }],
       error: null,
     });

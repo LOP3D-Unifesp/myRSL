@@ -13,6 +13,10 @@ export const protocolKeys = {
     ["protocol-database-files", scope(userId), databaseId] as const,
 };
 
+export const screeningKeys = {
+  records: (userId: string | null | undefined) => ["screening-records", userId ?? "no-user"] as const,
+};
+
 export const articleKeys = {
   all: (userId: string | null | undefined) => ["articles", scope(userId)] as const,
   page: (userId: string | null | undefined, params: FetchArticlesPageParams) => ["articles", scope(userId), "page", params] as const,

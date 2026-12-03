@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { FileText, Trash2, Upload } from "lucide-react";
+import { ChevronDown, FileText, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -29,6 +35,8 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
   const [languageFiltered, setLanguageFiltered] = useState(false);
   const [searchNotes, setSearchNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [lastImportByType, setLastImportByType] = useState<Record<string, number> | null>(null);
+  const [sessionImports, setSessionImports] = useState<Array<{ id: string; storagePath: string }>>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isEditing = Boolean(database?.id);
@@ -37,15 +45,15 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
   const deleteMutation = useDeleteProtocolDatabaseFile(database?.id ?? "");
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) { setLastImportByType(null); setSessionImports([]); return; }
     setName(database?.name ?? "");
     setSearchedAt(database?.searched_at ?? "");
     setResults(database?.results_count != null ? String(database.results_count) : "");
     setSearchString(database?.search_string ?? "");
     setUrl(database?.url ?? "");
-    setSearchField((database as ProtocolDatabase & { search_field?: string | null })?.search_field ?? "");
-    setLanguageFiltered((database as ProtocolDatabase & { language_filtered?: boolean })?.language_filtered ?? false);
-    setSearchNotes((database as ProtocolDatabase & { search_notes?: string | null })?.search_notes ?? "");
+    setSearchField(database?.search_field ?? "");
+    setLanguageFiltered(database?.language_filtered ?? false);
+    setSearchNotes(database?.search_notes ?? "");
   }, [open, database]);
 
   const trimmed = name.trim();
@@ -83,18 +91,25 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
     e.target.value = "";
     try {
       const result = await importMutation.mutateAsync(file);
-      toast.success(
-        `Import complete: ${result.imported} new, ${result.skipped} skipped, ${result.crossdb} cross-DB`,
-      );
+      setResults(String(result.total));
+      if (!searchedAt) setSearchedAt(new Date(file.lastModified).toISOString().split("T")[0]);
+      setLastImportByType(result.by_type);
+      setSessionImports((prev) => [...prev, { id: result.file_id, storagePath: result.storage_path }]);
+      const parts: string[] = [`${result.total} in file`];
+      parts.push(`${result.imported} added to screening`);
+      if (result.skipped > 0) parts.push(`${result.skipped} already in this review`);
+      if (result.crossdb > 0) parts.push(`${result.crossdb} also in another database`);
+      const typeBreakdown = Object.entries(result.by_type).map(([t, n]) => `${n} ${t}`).join(" · ");
+      toast.success(`${file.name}: ${parts.join(", ")}${typeBreakdown ? ` (${typeBreakdown})` : ""}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Import failed");
     }
   };
 
-  const handleDelete = async (id: string, storagePath: string) => {
+  const handleDelete = async (id: string, storagePath: string, deleteRecords: boolean) => {
     try {
-      await deleteMutation.mutateAsync({ id, storagePath });
-      toast.success("File removed");
+      await deleteMutation.mutateAsync({ id, storagePath, deleteRecords });
+      toast.success(deleteRecords ? "File and unclassified records removed" : "File removed");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Delete failed");
     }
@@ -195,9 +210,6 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
                     onChange={handleFileChange}
                   />
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Articles with the same DOI from the same database are skipped. Cross-database duplicates are imported and can be deduplicated later.
-                </p>
 
                 {loadingFiles ? (
                   <p className="text-sm text-muted-foreground">Loading…</p>
@@ -205,25 +217,48 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
                   <p className="text-sm text-muted-foreground">No files imported yet.</p>
                 ) : (
                   <ul className="space-y-2">
-                    {files.map((f) => (
-                      <li key={f.id} className="flex items-center gap-3 rounded-md border px-3 py-2 text-sm">
-                        <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        <span className="min-w-0 flex-1 truncate font-medium">{f.file_name}</span>
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          {f.records_total ?? "?"} total · {f.records_imported ?? "?"} new · {f.records_skipped ?? "?"} skipped
-                          {(f.records_crossdb ?? 0) > 0 ? ` · ${f.records_crossdb} cross-DB` : ""}
-                        </span>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="shrink-0"
-                          aria-label={`Remove ${f.file_name}`}
-                          disabled={deleteMutation.isPending}
-                          onClick={() => void handleDelete(f.id, f.storage_path)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                    {files.map((f, idx) => (
+                      <li key={f.id} className="rounded-md border text-sm overflow-hidden">
+                        <div className="flex items-center gap-3 px-3 py-2">
+                          <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          <span className="min-w-0 flex-1 truncate font-medium">{f.file_name}</span>
+                          <span className="shrink-0 text-xs text-muted-foreground">
+                            {f.records_total ?? "?"} in file · {f.records_imported ?? "?"} added · {f.records_skipped ?? "?"} already in review
+                            {(f.records_crossdb ?? 0) > 0 ? ` · ${f.records_crossdb} also in another database` : ""}
+                          </span>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="shrink-0"
+                              aria-label={`Remove ${f.file_name}`}
+                              disabled={deleteMutation.isPending}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <ChevronDown className="h-3 w-3 ml-0.5" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => void handleDelete(f.id, f.storage_path, false)}>
+                              Remove file only
+                              <span className="ml-2 text-xs text-muted-foreground">keep screening records</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="text-destructive focus:text-destructive"
+                              onClick={() => void handleDelete(f.id, f.storage_path, true)}
+                            >
+                              Remove file + unclassified records
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                        </div>
+                        {idx === 0 && lastImportByType && Object.keys(lastImportByType).length > 0 && (
+                          <div className="border-t px-3 py-1.5 text-xs text-muted-foreground">
+                            {Object.entries(lastImportByType).map(([t, n]) => `${n} ${t}`).join(" · ")}
+                          </div>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -234,7 +269,18 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>
+          <Button
+            variant="outline"
+            disabled={saving}
+            onClick={async () => {
+              for (const imp of sessionImports) {
+                await deleteMutation.mutateAsync({ id: imp.id, storagePath: imp.storagePath, deleteRecords: true });
+              }
+              onOpenChange(false);
+            }}
+          >
+            Cancel
+          </Button>
           <Button onClick={submit} disabled={Boolean(error) || saving}>{saving ? "Saving…" : "Save database"}</Button>
         </DialogFooter>
       </DialogContent>

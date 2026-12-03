@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { calculateQAScore, QA_QUESTIONS, type QAKey } from "@/lib/qa-questions";
+import { requireActiveReviewId } from "@/lib/active-review";
 
 export type QaAssessment = Database["public"]["Tables"]["article_qa_assessments"]["Row"];
 export type QaAnswers = Record<QAKey, string | null>;
@@ -25,7 +26,7 @@ export async function fetchQaAssessments(articleId: string): Promise<QaAssessmen
 
 export async function saveQaAssessment(articleId: string, slot: ReviewerSlot, answers: QaAnswers): Promise<void> {
   const { error } = await supabase.from("article_qa_assessments").upsert(
-    { article_id: articleId, reviewer_slot: slot, ...answers, qa_score: calculateQAScore(answers) },
+    { article_id: articleId, review_id: requireActiveReviewId(), reviewer_slot: slot, ...answers, qa_score: calculateQAScore(answers) },
     { onConflict: "article_id,reviewer_slot" },
   );
   if (error) throw error;

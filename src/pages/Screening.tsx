@@ -14,7 +14,7 @@ import PageHeader from "@/components/layout/PageHeader";
 import DecisionDialog from "@/components/screening/DecisionDialog";
 import ImportDialog from "@/components/screening/ImportDialog";
 import { useAuthUserId } from "@/contexts/auth-user-id";
-import { articleKeys, protocolKeys } from "@/lib/article-query-keys";
+import { articleKeys, protocolKeys, screeningKeys } from "@/lib/article-query-keys";
 import { createArticle, fetchArticleSummaries } from "@/lib/articles";
 import { fetchProtocolCriteria } from "@/lib/protocol";
 import {
@@ -33,9 +33,6 @@ import type { ParsifalImportResult } from "@/lib/screening-import";
 
 const PAGE_SIZE = 25;
 
-export const screeningKeys = {
-  records: (userId: string | null | undefined) => ["screening-records", userId ?? "no-user"] as const,
-};
 
 const STATUS_VARIANT: Record<ScreeningStatus, "default" | "secondary" | "outline" | "destructive"> = {
   accepted: "default",
@@ -172,8 +169,10 @@ const Screening = () => {
   const refresh = () => queryClient.invalidateQueries({ queryKey: screeningKeys.records(userId) });
 
   const handleSave = async (id: string, decision: ScreeningDecision) => {
+    const current = records.find((r) => r.id === id);
     try {
-      await saveScreeningDecision(id, decision);
+      const currentStatus = current?.status && isScreeningStatus(current.status) ? current.status : undefined;
+      await saveScreeningDecision(id, decision, currentStatus, current?.article_id);
       await refresh();
       toast.success("Decision saved.");
     } catch {

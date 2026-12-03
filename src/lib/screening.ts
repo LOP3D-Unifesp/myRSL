@@ -32,11 +32,28 @@ export type ScreeningDecision = {
   comments: string | null;
 };
 
-export async function saveScreeningDecision(id: string, decision: ScreeningDecision): Promise<ScreeningRecord> {
+export async function saveScreeningDecision(
+  id: string,
+  decision: ScreeningDecision,
+  currentStatus?: ScreeningStatus,
+  currentArticleId?: string | null,
+): Promise<ScreeningRecord> {
   const { data: authData } = await supabase.auth.getUser();
+
+  const payload: Record<string, unknown> = {
+    ...decision,
+    screened_by: authData.user?.id ?? null,
+    screened_at: new Date().toISOString(),
+  };
+
+  // Moving away from accepted while a linked article exists → unlink (article is kept, not deleted)
+  if (currentStatus === "accepted" && decision.status !== "accepted" && currentArticleId) {
+    payload.article_id = null;
+  }
+
   const { data, error } = await supabase
     .from("screening_records")
-    .update({ ...decision, screened_by: authData.user?.id ?? null, screened_at: new Date().toISOString() })
+    .update(payload)
     .eq("id", id)
     .select()
     .single();
