@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   fetchRecordsMock: vi.fn(),
   fetchCriteriaMock: vi.fn(),
   saveDecisionMock: vi.fn(),
+  saveBulkMock: vi.fn(),
   createArticleMock: vi.fn(),
   linkMock: vi.fn(),
 }));
@@ -19,6 +20,7 @@ vi.mock("@/lib/screening", async () => {
     ...actual,
     fetchScreeningRecords: mocks.fetchRecordsMock,
     saveScreeningDecision: mocks.saveDecisionMock,
+    saveBulkScreeningDecision: mocks.saveBulkMock,
     linkRecordToArticle: mocks.linkMock,
   };
 });
@@ -107,11 +109,11 @@ describe("Screening page", () => {
   it("saves a decision with the chosen status", async () => {
     mocks.saveDecisionMock.mockResolvedValue({});
     renderPage();
-    const row = (await screen.findByText("Third duplicate")).closest("tr") as HTMLElement;
-    fireEvent.click(within(row).getByRole("button", { name: "Decide" }));
+    const row = (await screen.findByText("Third duplicate")).closest('[role="listitem"]') as HTMLElement;
+    fireEvent.click(within(row).getByRole("button", { name: "Duplicate" }));
 
-    fireEvent.change(await screen.findByLabelText("Comments"), { target: { value: "same as r1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save decision" }));
+    fireEvent.change(within(row).getByLabelText("Comments"), { target: { value: "same as r1" } });
+    fireEvent.click(within(row).getByRole("button", { name: "Save decision" }));
 
     await waitFor(() => expect(mocks.saveDecisionMock).toHaveBeenCalled());
     expect(mocks.saveDecisionMock).toHaveBeenCalledWith("r3", { status: "duplicate", criterion_code: null, comments: "same as r1" }, "duplicate", null);
@@ -132,5 +134,50 @@ describe("Screening page", () => {
       is_draft: true,
     });
     await waitFor(() => expect(mocks.linkMock).toHaveBeenCalledWith("r1", "article-9"));
+  });
+
+  it("applies a bulk decision to the selected records", async () => {
+    mocks.saveBulkMock.mockResolvedValue(2);
+    renderPage();
+    const first = (await screen.findByText("First accepted")).closest('[role="listitem"]') as HTMLElement;
+    const third = screen.getByText("Third duplicate").closest('[role="listitem"]') as HTMLElement;
+    fireEvent.click(within(first).getByRole("checkbox"));
+    fireEvent.click(within(third).getByRole("checkbox"));
+
+    expect(await screen.findByText("2 selected")).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("toolbar", { name: "Bulk actions" })).getByRole("button", { name: "Duplicate" }));
+    // both records already have a different decision, so the batch asks for confirmation first
+    fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
+
+    await waitFor(() => expect(mocks.saveBulkMock).toHaveBeenCalled());
+    const [targets, decision] = mocks.saveBulkMock.mock.calls[0];
+    expect(targets.map((t: { id: string }) => t.id).sort()).toEqual(["r1", "r3"]);
+    expect(decision).toEqual({ status: "duplicate", criterion_code: null });
+  });
+});
+
+describe("Screening card", () => {
+  it("shows the full abstract and saves a new decision in place", async () => {
+    // jsdom lacks the pointer/scroll APIs Radix Select relies on
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+    window.HTMLElement.prototype.hasPointerCapture = vi.fn();
+    window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+    mocks.fetchCriteriaMock.mockResolvedValue([
+      { id: "c1", review_id: "rev", kind: "inclusion", code: "IC1", text: "Reports on control", position: 0 },
+    ]);
+    mocks.fetchRecordsMock.mockResolvedValue([record({ id: "r9", title: "Open case", abstract: "Full abstract text", keywords: "emg; children" })]);
+    mocks.saveDecisionMock.mockResolvedValue({});
+    renderPage();
+    const card = (await screen.findByText("Open case")).closest('[role="listitem"]') as HTMLElement;
+    expect(within(card).getByText("Full abstract text")).toBeInTheDocument();
+    expect(within(card).getByText(/emg; children/)).toBeInTheDocument();
+
+    expect(within(card).getByRole("button", { name: "Save decision" })).toBeDisabled();
+    fireEvent.click(within(card).getByRole("button", { name: "Accept" }));
+    // the criterion is a dropdown whose options carry the full text
+    fireEvent.keyDown(within(card).getByRole("combobox", { name: "Inclusion criterion" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("option", { name: /IC1 - Reports on control/ }));
+    fireEvent.click(within(card).getByRole("button", { name: "Save decision" }));
+    await waitFor(() => expect(mocks.saveDecisionMock).toHaveBeenCalledWith("r9", { status: "accepted", criterion_code: "IC1", comments: null }, "unclassified", null));
   });
 });

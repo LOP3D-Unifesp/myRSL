@@ -20,12 +20,40 @@ export function isScreeningStatus(value: string): value is ScreeningStatus {
   return (SCREENING_STATUSES as readonly string[]).includes(value);
 }
 
+const FETCH_PAGE_SIZE = 1000;
+
+// Supabase returns at most 1000 rows per request, so large reviews are read in pages.
 export async function fetchScreeningRecords(): Promise<ScreeningRecord[]> {
-  const { data, error } = await inActiveReview(supabase.from("screening_records").select("*"))
-    .order("source_database")
-    .order("title");
-  if (error) throw error;
-  return data ?? [];
+  const all: ScreeningRecord[] = [];
+  for (let from = 0; ; from += FETCH_PAGE_SIZE) {
+    const { data, error } = await inActiveReview(supabase.from("screening_records").select("*"))
+      .order("source_database")
+      .order("title")
+      .order("id")
+      .range(from, from + FETCH_PAGE_SIZE - 1);
+    if (error) throw error;
+    const rows = data ?? [];
+    all.push(...rows);
+    if (rows.length < FETCH_PAGE_SIZE) break;
+  }
+  return all;
+}
+
+export type SourceCounts = Record<ScreeningStatus, number> & { total: number };
+
+export const NO_SOURCE_LABEL = "Not specified";
+
+// Counts per source_database and status, keyed by the database name.
+export function buildSourceCounts(records: ScreeningRecord[]): Map<string, SourceCounts> {
+  const result = new Map<string, SourceCounts>();
+  for (const record of records) {
+    const source = record.source_database?.trim() || NO_SOURCE_LABEL;
+    const entry = result.get(source) ?? { total: 0, accepted: 0, rejected: 0, duplicate: 0, unclassified: 0 };
+    entry.total += 1;
+    if (isScreeningStatus(record.status)) entry[record.status] += 1;
+    result.set(source, entry);
+  }
+  return result;
 }
 
 export type ScreeningDecision = {
@@ -61,6 +89,41 @@ export async function saveScreeningDecision(
     .single();
   if (error) throw error;
   return data;
+}
+
+export type BulkScreeningTarget = { id: string; status: string; article_id: string | null };
+
+const BULK_CHUNK = 200;
+
+// Applies one decision to many records. Records leaving "accepted" lose their article link
+// (the article itself is kept), the same rule as saveScreeningDecision.
+export async function saveBulkScreeningDecision(
+  targets: BulkScreeningTarget[],
+  decision: Pick<ScreeningDecision, "status" | "criterion_code">,
+): Promise<number> {
+  if (targets.length === 0) return 0;
+  const { data: authData } = await supabase.auth.getUser();
+  const payload = {
+    status: decision.status,
+    criterion_code: decision.criterion_code,
+    screened_by: authData.user?.id ?? null,
+    screened_at: new Date().toISOString(),
+  };
+
+  for (let i = 0; i < targets.length; i += BULK_CHUNK) {
+    const chunk = targets.slice(i, i + BULK_CHUNK);
+    const { error } = await supabase.from("screening_records").update(payload).in("id", chunk.map((t) => t.id));
+    if (error) throw error;
+
+    if (decision.status !== "accepted") {
+      const unlink = chunk.filter((t) => t.status === "accepted" && t.article_id).map((t) => t.id);
+      if (unlink.length > 0) {
+        const { error: unlinkError } = await supabase.from("screening_records").update({ article_id: null }).in("id", unlink);
+        if (unlinkError) throw unlinkError;
+      }
+    }
+  }
+  return targets.length;
 }
 
 export type CitationEnrichmentResult = { checked: number; updated: number };

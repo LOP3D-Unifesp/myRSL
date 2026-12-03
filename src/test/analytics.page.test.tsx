@@ -66,6 +66,12 @@ vi.mock("@/components/ui/chart", () => ({
   ChartTooltipContent: () => null,
 }));
 
+// The chart internals are not under test here; stubbing them avoids loading and rendering recharts.
+vi.mock("@/components/analytics/RechartsBlocks", () => ({
+  VerticalBarChart: () => <div data-testid="vertical-bar-chart" />,
+  HorizontalRankChart: () => <div data-testid="horizontal-rank-chart" />,
+}));
+
 vi.mock("@/components/CrossAnalysis", () => ({
   default: () => <div>Cross Analysis Mock</div>,
 }));
@@ -83,6 +89,11 @@ vi.mock("react-svg-worldmap", () => ({
 
 import Analytics from "@/pages/Analytics";
 
+// getByRole computes accessible names for the whole page (~100ms per call here); these are equivalent but cheap.
+const heading = (name: string) => screen.getByText(name, { selector: "h1, h2, h3" });
+const accordionButton = (name: string) => screen.getByText(name).closest("button") as HTMLElement;
+const jump = (name: string) => screen.getByLabelText(name);
+
 describe("Analytics", () => {
   beforeEach(() => {
     Object.defineProperty(Element.prototype, "scrollIntoView", {
@@ -98,20 +109,19 @@ describe("Analytics", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("heading", { name: "Global Snapshot" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Explore the Dataset" })).toBeInTheDocument();
+    expect(heading("Global Snapshot")).toBeInTheDocument();
+    expect(heading("Explore the Dataset")).toBeInTheDocument();
     expect(screen.getByLabelText("Filter analytics")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Cross-Analysis" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Jump to Countries" })).toBeInTheDocument();
-    const countriesCard = screen.getByRole("button", { name: "Jump to Countries" });
+    expect(accordionButton("Cross-Analysis")).toBeInTheDocument();
+    const countriesCard = jump("Jump to Countries");
     expect(within(countriesCard).getByText("4")).toBeInTheDocument();
 
-    const cross = screen.getByRole("button", { name: "Cross-Analysis" });
-    const overview = screen.getByRole("button", { name: "Overview" });
-    const geography = screen.getByRole("button", { name: "Geography" });
-    const pediatric = screen.getByRole("button", { name: "Pediatric" });
-    const methodology = screen.getByRole("button", { name: "Methodology" });
-    const participants = screen.getByRole("button", { name: "Participants and Technology" });
+    const cross = accordionButton("Cross-Analysis");
+    const overview = accordionButton("Overview");
+    const geography = accordionButton("Geography");
+    const pediatric = accordionButton("Pediatric");
+    const methodology = accordionButton("Methodology");
+    const participants = accordionButton("Participants and Technology");
 
     expect(cross.compareDocumentPosition(overview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(overview.compareDocumentPosition(geography) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -119,17 +129,17 @@ describe("Analytics", () => {
     expect(pediatric.compareDocumentPosition(methodology) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(methodology.compareDocumentPosition(participants) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Jump to Studies" }));
+    fireEvent.click(jump("Jump to Studies"));
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Cross-Analysis" })).toHaveAttribute("aria-expanded", "true");
+      expect(accordionButton("Cross-Analysis")).toHaveAttribute("aria-expanded", "true");
       expect(document.getElementById("analytics-target-cross")).toHaveAttribute("data-highlighted", "true");
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Jump to Countries" }));
+    fireEvent.click(jump("Jump to Countries"));
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Geography" })).toHaveAttribute("aria-expanded", "true");
+      expect(accordionButton("Geography")).toHaveAttribute("aria-expanded", "true");
       expect(screen.getByText("All Countries")).toBeInTheDocument();
       expect(document.getElementById("analytics-target-geography")).toHaveAttribute("data-highlighted", "true");
       expect(screen.getByTestId("world-map")).toHaveTextContent("map-points:3");
@@ -145,10 +155,10 @@ describe("Analytics", () => {
 
     expect(screen.getByTestId("world-map").parentElement).toHaveClass("min-h-[420px]");
 
-    fireEvent.click(screen.getByRole("button", { name: "Jump to Pediatric Studies" }));
+    fireEvent.click(jump("Jump to Pediatric Studies"));
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Pediatric" })).toHaveAttribute("aria-expanded", "true");
+      expect(accordionButton("Pediatric")).toHaveAttribute("aria-expanded", "true");
     });
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
-import { buildPrismaCounts, suggestStudyId } from "@/lib/screening";
+import { buildPrismaCounts, buildSourceCounts, suggestStudyId } from "@/lib/screening";
 import { mapParsifalRows, matchCriterionCode, normalizeDoi, normalizeSource } from "@/lib/screening-import";
 
 const CRITERIA = [
@@ -75,5 +75,20 @@ describe("suggestStudyId", () => {
     expect(suggestStudyId("IEEE", existing)).toBe("IEEE_10");
     expect(suggestStudyId("ACM", existing)).toBe("ACM_1");
     expect(suggestStudyId("Web of Science", existing)).toBe("WEBOFSCI_1");
+  });
+});
+
+describe("buildSourceCounts", () => {
+  it("counts records per source and status", () => {
+    const rows = [
+      { source_database: "ACM", status: "accepted" },
+      { source_database: "ACM", status: "unclassified" },
+      { source_database: "Scopus", status: "duplicate" },
+      { source_database: null, status: "rejected" },
+    ] as never[];
+    const counts = buildSourceCounts(rows);
+    expect(counts.get("ACM")).toEqual({ total: 2, accepted: 1, rejected: 0, duplicate: 0, unclassified: 1 });
+    expect(counts.get("Scopus")?.duplicate).toBe(1);
+    expect(counts.get("Not specified")?.rejected).toBe(1);
   });
 });

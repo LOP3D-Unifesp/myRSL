@@ -111,8 +111,16 @@ export async function fetchProtocolDatabases(): Promise<ProtocolDatabase[]> {
 export async function saveProtocolDatabase(input: ProtocolDatabaseWriteInput, id?: string): Promise<ProtocolDatabase> {
   const sanitized = protocolDatabaseWriteSchema.parse(input);
   if (id) {
+    const { data: previous } = await supabase.from("protocol_databases").select("name").eq("id", id).maybeSingle();
     const { data, error } = await supabase.from("protocol_databases").update(sanitized).eq("id", id).select().single();
     if (error) throw error;
+    // Records and articles refer to the database by its name, so a rename must follow them.
+    if (previous?.name && previous.name !== data.name) {
+      for (const table of ["screening_records", "articles"] as const) {
+        const { error: renameError } = await inActiveReview(supabase.from(table).update({ source_database: data.name })).eq("source_database", previous.name);
+        if (renameError) throw renameError;
+      }
+    }
     return data;
   }
   const userId = await requireUserId();
@@ -168,6 +176,20 @@ export async function fetchProtocolDatabaseFiles(databaseId: string): Promise<Pr
     .order("uploaded_at", { ascending: false });
   if (error) throw error;
   return data ?? [];
+}
+
+// Downloads an imported file again, under its original name.
+export async function downloadProtocolDatabaseFile(storagePath: string, fileName: string): Promise<void> {
+  const { data, error } = await supabase.storage.from("protocol-files").download(storagePath);
+  if (error) throw error;
+  const url = URL.createObjectURL(data);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
 
 export async function deleteProtocolDatabaseFile(

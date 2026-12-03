@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, FileText, Trash2, Upload } from "lucide-react";
+import { ChevronDown, Download, FileText, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -15,7 +15,7 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useImportProtocolFile, useDeleteProtocolDatabaseFile, useProtocolDatabaseFiles } from "@/hooks/useProtocolDatabases";
 import { toast } from "sonner";
-import type { ProtocolDatabase, ProtocolDatabaseWriteInput } from "@/lib/protocol";
+import { downloadProtocolDatabaseFile, type ProtocolDatabase, type ProtocolDatabaseWriteInput } from "@/lib/protocol";
 
 type Props = {
   open: boolean;
@@ -28,7 +28,6 @@ type Props = {
 const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit }: Props) => {
   const [name, setName] = useState("");
   const [searchedAt, setSearchedAt] = useState("");
-  const [results, setResults] = useState("");
   const [searchString, setSearchString] = useState("");
   const [url, setUrl] = useState("");
   const [searchField, setSearchField] = useState("");
@@ -48,7 +47,6 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
     if (!open) { setLastImportByType(null); setSessionImports([]); return; }
     setName(database?.name ?? "");
     setSearchedAt(database?.searched_at ?? "");
-    setResults(database?.results_count != null ? String(database.results_count) : "");
     setSearchString(database?.search_string ?? "");
     setUrl(database?.url ?? "");
     setSearchField(database?.search_field ?? "");
@@ -72,7 +70,6 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
           search_string: searchString.trim() || null,
           url: url.trim() || null,
           searched_at: searchedAt || null,
-          results_count: results.trim() ? Number(results) : null,
           search_field: searchField.trim() || null,
           language_filtered: languageFiltered,
           search_notes: searchNotes.trim() || null,
@@ -91,7 +88,6 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
     e.target.value = "";
     try {
       const result = await importMutation.mutateAsync(file);
-      setResults(String(result.total));
       if (!searchedAt) setSearchedAt(new Date(file.lastModified).toISOString().split("T")[0]);
       setLastImportByType(result.by_type);
       setSessionImports((prev) => [...prev, { id: result.file_id, storagePath: result.storage_path }]);
@@ -103,6 +99,14 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
       toast.success(`${file.name}: ${parts.join(", ")}${typeBreakdown ? ` (${typeBreakdown})` : ""}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Import failed");
+    }
+  };
+
+  const handleDownload = async (storagePath: string, fileName: string) => {
+    try {
+      await downloadProtocolDatabaseFile(storagePath, fileName);
+    } catch {
+      toast.error("Could not download this file. Only the person who uploaded it can download it.");
     }
   };
 
@@ -125,7 +129,7 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
 
         <div className="space-y-4">
           {/* Basic info */}
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="db-name">Database</Label>
               <Input id="db-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Scopus" />
@@ -133,10 +137,6 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
             <div className="space-y-2">
               <Label htmlFor="db-date">Search date</Label>
               <Input id="db-date" type="date" value={searchedAt} onChange={(e) => setSearchedAt(e.target.value)} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="db-results">Results</Label>
-              <Input id="db-results" type="number" min={0} value={results} onChange={(e) => setResults(e.target.value)} />
             </div>
           </div>
 
@@ -205,11 +205,14 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".bib,.nbib,.ris,.csv"
+                    accept=".bib,.nbib,.ris"
                     className="hidden"
                     onChange={handleFileChange}
                   />
                 </div>
+                <p className="text-sm text-muted-foreground">
+                  PubMed: Save &gt; Format <span className="font-medium">PubMed</span> (.nbib). Scopus, IEEE and ACM: BibTeX or RIS with abstracts.
+                </p>
 
                 {loadingFiles ? (
                   <p className="text-sm text-muted-foreground">Loading…</p>
@@ -226,6 +229,16 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
                             {f.records_total ?? "?"} in file · {f.records_imported ?? "?"} added · {f.records_skipped ?? "?"} already in review
                             {(f.records_crossdb ?? 0) > 0 ? ` · ${f.records_crossdb} also in another database` : ""}
                           </span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="shrink-0"
+                          aria-label={`Download ${f.file_name}`}
+                          onClick={() => void handleDownload(f.storage_path, f.file_name)}
+                        >
+                          <Download className="h-4 w-4" />
+                        </Button>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button

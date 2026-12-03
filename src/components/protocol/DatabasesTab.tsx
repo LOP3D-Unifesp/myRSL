@@ -16,29 +16,54 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import DatabaseDialog from "@/components/protocol/DatabaseDialog";
 import { useProtocolDatabaseFiles } from "@/hooks/useProtocolDatabases";
 import type { ProtocolDatabase, ProtocolDatabaseWriteInput } from "@/lib/protocol";
+import type { SourceCounts } from "@/lib/screening";
 
 type Props = {
   databases: ProtocolDatabase[];
+  sourceCounts?: Map<string, SourceCounts>;
   onSave: (input: ProtocolDatabaseWriteInput, id?: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 };
 
-type FileBadgeProps = { databaseId: string; onClick: () => void };
+const STATUS_PARTS: Array<{ key: "unclassified" | "accepted" | "rejected" | "duplicate"; label: string }> = [
+  { key: "unclassified", label: "pending" },
+  { key: "accepted", label: "accepted" },
+  { key: "rejected", label: "rejected" },
+  { key: "duplicate", label: "duplicate" },
+];
 
-const FileBadge = ({ databaseId, onClick }: FileBadgeProps) => {
-  const { data: files = [] } = useProtocolDatabaseFiles(databaseId);
-  if (files.length === 0) return null;
+const RecordsCell = ({ counts }: { counts?: SourceCounts }) => {
+  const summary = counts
+    ? STATUS_PARTS.filter((part) => counts[part.key] > 0).map((part) => `${counts[part.key]} ${part.label}`).join(" · ")
+    : "";
   return (
-    <Badge variant="secondary" className="cursor-pointer" onClick={onClick}>
-      {files.length} {files.length === 1 ? "file" : "files"}
-    </Badge>
+    <div className="space-y-0.5">
+      <p className="text-base">
+        <span className="font-semibold">{(counts?.total ?? 0).toLocaleString()}</span>
+      </p>
+      {summary ? <p className="text-sm text-muted-foreground">{summary}</p> : null}
+    </div>
   );
 };
 
-const DatabasesTab = ({ databases, onSave, onDelete }: Props) => {
+type FileBadgeProps = { databaseId: string; onClick: () => void };
+
+const FileCount = ({ databaseId, onClick }: FileBadgeProps) => {
+  const { data: files = [] } = useProtocolDatabaseFiles(databaseId);
+  if (files.length === 0) return null;
+  return (
+    <button type="button" className="text-sm text-muted-foreground underline-offset-2 hover:underline" onClick={onClick}>
+      {files.length} {files.length === 1 ? "file" : "files"}
+    </button>
+  );
+};
+
+const DatabasesTab = ({ databases, sourceCounts, onSave, onDelete }: Props) => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<ProtocolDatabase | null>(null);
   const [removing, setRemoving] = useState<ProtocolDatabase | null>(null);
+
+  const removingTotal = removing ? (sourceCounts?.get(removing.name)?.total ?? 0) : 0;
 
   const openDialog = (database: ProtocolDatabase | null) => {
     setEditing(database);
@@ -63,49 +88,49 @@ const DatabasesTab = ({ databases, onSave, onDelete }: Props) => {
           <TableHeader>
             <TableRow>
               <TableHead>Database</TableHead>
-              <TableHead>Search date</TableHead>
-              <TableHead className="text-right">Results</TableHead>
-              <TableHead>Search field</TableHead>
-              <TableHead>Search string</TableHead>
-              <TableHead>Imports</TableHead>
+              <TableHead>Records</TableHead>
+              <TableHead>Search</TableHead>
               <TableHead className="w-24" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {databases.map((database) => (
-                <TableRow key={database.id}>
-                  <TableCell className="font-medium">
+              <TableRow key={database.id}>
+                <TableCell className="align-top">
+                  <p className="text-base font-medium">
                     {database.url ? (
-                      <a href={database.url} target="_blank" rel="noreferrer" className="underline">
+                      <a href={database.url} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">
                         {database.name}
                       </a>
                     ) : (
                       database.name
                     )}
-                  </TableCell>
-                  <TableCell>{database.searched_at ?? "-"}</TableCell>
-                  <TableCell className="text-right">{database.results_count?.toLocaleString() ?? "-"}</TableCell>
-                  <TableCell className="max-w-[120px] truncate text-xs text-muted-foreground" title={database.search_field ?? undefined}>
-                    {database.search_field || "-"}
-                    {database.language_filtered ? <span className="ml-1 text-[10px] text-muted-foreground/70">(lang)</span> : null}
-                  </TableCell>
-                  <TableCell className="max-w-xs truncate font-mono text-xs text-muted-foreground" title={database.search_string ?? undefined}>
-                    {database.search_string || "-"}
-                  </TableCell>
-                  <TableCell>
-                    <FileBadge databaseId={database.id} onClick={() => openDialog(database)} />
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-1">
-                      <Button variant="ghost" size="icon" aria-label={`Edit ${database.name}`} onClick={() => openDialog(database)}>
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="icon" aria-label={`Remove ${database.name}`} onClick={() => setRemoving(database)}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
+                  </p>
+                  <FileCount databaseId={database.id} onClick={() => openDialog(database)} />
+                </TableCell>
+                <TableCell className="align-top">
+                  <RecordsCell counts={sourceCounts?.get(database.name)} />
+                </TableCell>
+                <TableCell className="max-w-0 align-top">
+                  <p className="truncate text-sm text-muted-foreground">
+                    {[database.search_field, database.searched_at].filter(Boolean).join(" · ") || "-"}
+                    {database.language_filtered ? " · language filter" : ""}
+                  </p>
+                  {database.search_string ? (
+                    <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground" title={database.search_string}>{database.search_string}</p>
+                  ) : null}
+                </TableCell>
+                <TableCell className="align-top">
+                  <div className="flex justify-end gap-1">
+                    <Button variant="ghost" size="icon" aria-label={`Edit ${database.name}`} onClick={() => openDialog(database)}>
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" aria-label={`Remove ${database.name}`} onClick={() => setRemoving(database)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
             ))}
           </TableBody>
         </Table>
@@ -124,13 +149,20 @@ const DatabasesTab = ({ databases, onSave, onDelete }: Props) => {
           <AlertDialogHeader>
             <AlertDialogTitle>Remove {removing?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              It will no longer be offered as an option. Articles keep their saved database name.
+              This removes the database settings (search string, dates) and its list of imported files.
+              {removingTotal > 0
+                ? ` The ${removingTotal} screening records from this database are kept, but they will no longer be linked to a file.`
+                : ""}
+              {" "}This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { if (removing) void onDelete(removing.id); setRemoving(null); }}>
-              Remove
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => { if (removing) void onDelete(removing.id); setRemoving(null); }}
+            >
+              Yes, remove database
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

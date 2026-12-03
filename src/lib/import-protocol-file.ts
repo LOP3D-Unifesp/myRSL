@@ -4,6 +4,7 @@ import { inActiveReview } from "@/lib/articles";
 import type { Database } from "@/integrations/supabase/types";
 import { detectAndParse } from "@/lib/bib-parsers";
 import { normalizeDoi } from "@/lib/doi";
+import { normalizeTitle } from "@/lib/screening-duplicates";
 
 export type ImportResult = {
   total: number;
@@ -24,8 +25,24 @@ function guessFileType(filename: string): string {
   return 'other';
 }
 
-function normalizeTitle(title: string): string {
-  return title.toLowerCase().replace(/[^\w\s]/g, '').replace(/\s+/g, ' ').trim();
+// The record's page on the source (e.g. a Scopus record id) without tracking parameters.
+function normalizeSourceUrl(url: string | null | undefined): string | null {
+  // Scopus links the same record in two formats: ...record.uri?eid=2-s2.0-<id> and .../publications/<id>
+  const scopusId = /eid=2-s2\.0-(\d+)/i.exec(url ?? "")?.[1] ?? /scopus\.com\/pages\/publications\/(\d+)/i.exec(url ?? "")?.[1];
+  if (scopusId) return `scopus:${scopusId}`;
+  const clean = (url ?? "").trim().toLowerCase().replace(/[?#].*$/, "").replace(/\/+$/, "");
+  return clean || null;
+}
+
+// Records without a DOI that share a title are only the same record when their source URLs do not
+// disagree: proceedings volumes ("CBEB 2024", vol. 125/126/127) share a title but not an identifier.
+export function isSameTitleRecord(knownUrls: Array<string | null> | undefined, url: string | null | undefined): boolean {
+  if (!knownUrls || knownUrls.length === 0) return false;
+  const incoming = normalizeSourceUrl(url);
+  return knownUrls.some((known) => {
+    const normalized = normalizeSourceUrl(known);
+    return normalized === null || incoming === null || normalized === incoming;
+  });
 }
 
 // ── Main export ───────────────────────────────────────────────────────────────
@@ -43,21 +60,32 @@ export async function importProtocolFile(
   // 1. Parse
   const content = await file.text();
   const parsed = detectAndParse(content, file.name);
+  if (parsed.length === 0) {
+    throw new Error(
+      "No records found in this file. Use BibTeX, RIS or NBIB (on PubMed choose Save > Format: PubMed). Text summaries and CSV are not supported.",
+    );
+  }
 
   // 2. Fetch existing screening records' doi + title + source_database for dedup
   const { data: existing, error: existingError } = await inActiveReview(
-    supabase.from("screening_records").select("doi, title, source_database"),
+    supabase.from("screening_records").select("doi, title, url, source_database"),
   );
   if (existingError) throw existingError;
 
-  type ExistingRow = { doi: string | null; title: string | null; source_database: string | null };
+  type ExistingRow = { doi: string | null; title: string | null; url: string | null; source_database: string | null };
   const existingRows = (existing ?? []) as ExistingRow[];
 
   // Build sets for dedup:
-  //   sameSourceSet: "doi|source" or "title|source" — exact duplicate in same DB
+  //   sameSourceSet: "doi|source" — exact duplicate in same DB
+  //   titlesBySource: titles (with their source URL) per DB, for records without a DOI
   //   anySourceSet:  doi alone — same paper from another DB (cross-db)
   const sameSourceSet = new Set<string>();
   const anySourceSet = new Set<string>();
+  const titlesBySource = new Map<string, Array<string | null>>();
+  const addTitle = (titleKey: string, src: string, url: string | null | undefined) => {
+    const key = `${titleKey}|${src}`;
+    titlesBySource.set(key, [...(titlesBySource.get(key) ?? []), normalizeSourceUrl(url)]);
+  };
   for (const row of existingRows) {
     const src = (row.source_database ?? '').toLowerCase();
     const rowDoi = normalizeDoi(row.doi);
@@ -65,9 +93,7 @@ export async function importProtocolFile(
       sameSourceSet.add(`doi:${rowDoi}|${src}`);
       anySourceSet.add(rowDoi);
     }
-    if (row.title) {
-      sameSourceSet.add(`title:${normalizeTitle(row.title)}|${src}`);
-    }
+    if (row.title) addTitle(normalizeTitle(row.title), src, row.url);
   }
 
   // 3. Categorize
@@ -85,7 +111,7 @@ export async function importProtocolFile(
 
     // Skip if already exists in this same database (by DOI or title)
     if (doiKey && sameSourceSet.has(`doi:${doiKey}|${src}`)) { skipped++; continue; }
-    if (!doiKey && titleKey && sameSourceSet.has(`title:${titleKey}|${src}`)) { skipped++; continue; }
+    if (!doiKey && titleKey && isSameTitleRecord(titlesBySource.get(`${titleKey}|${src}`), rec.url)) { skipped++; continue; }
 
     if (doiKey && anySourceSet.has(doiKey)) {
       crossdb++;
@@ -93,7 +119,7 @@ export async function importProtocolFile(
 
     // Register this record so duplicates inside the same file are also skipped
     if (doiKey) { sameSourceSet.add(`doi:${doiKey}|${src}`); anySourceSet.add(doiKey); }
-    else if (titleKey) sameSourceSet.add(`title:${titleKey}|${src}`);
+    else if (titleKey) addTitle(titleKey, src, rec.url);
 
     toInsert.push({
       review_id: reviewId,

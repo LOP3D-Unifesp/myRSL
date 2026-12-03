@@ -51,6 +51,7 @@ export function useDeleteProtocolDatabaseFile(databaseId: string) {
     mutationFn: ({ id, storagePath, deleteRecords }) => deleteProtocolDatabaseFile(id, storagePath, deleteRecords),
     onSuccess: (_, { deleteRecords }) => {
       void qc.invalidateQueries({ queryKey: protocolKeys.databaseFiles(userId, databaseId) });
+      void qc.invalidateQueries({ queryKey: protocolKeys.databases(userId) });
       if (deleteRecords) {
         void qc.invalidateQueries({ queryKey: screeningKeys.records(userId) });
       }

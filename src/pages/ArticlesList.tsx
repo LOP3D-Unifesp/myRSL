@@ -29,17 +29,17 @@ import {
 } from "@/lib/article-verification";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { PlusCircle, Search, Pencil, Trash2, FileText, ChevronLeft, ChevronRight, Download, CheckCircle, SlidersHorizontal, RefreshCw, Upload } from "lucide-react";
+import { PlusCircle, Pencil, Trash2, FileText, Download, CheckCircle, RefreshCw, Upload } from "lucide-react";
 import { toast } from "sonner";
+import ListPagination from "@/components/layout/ListPagination";
+import { FILTER_SELECT_CLASS, FilterChip, FilterChipRow, ListToolbar } from "@/components/layout/ListToolbar";
 import PageHeader from "@/components/layout/PageHeader";
 import PageState from "@/components/layout/PageState";
 import { QA_STATUS_LABELS, qaStatusOf, qaStatusTone } from "@/lib/qa-status";
 import { StatusBadge } from "@/components/article/StatusBadge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { saveDoiConflictReviewState } from "@/lib/doi-conflict-review";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuthUserId } from "@/contexts/auth-user-id";
@@ -447,21 +447,14 @@ const ArticlesList = () => {
         aria-label="Import Excel file"
       />
 
-      <div className="rounded-xl border border-border/70 bg-card/70 p-3 shadow-sm sm:p-4">
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px_auto]">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Search by Study ID, title, author, country, or year..."
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              className="h-10 border-border/70 pl-10"
-              aria-label="Search articles"
-            />
-          </div>
-
+      <ListToolbar
+        search={searchInput}
+        onSearchChange={setSearchInput}
+        searchPlaceholder="Search by Study ID, title, author, country, or year..."
+        searchLabel="Search articles"
+        sort={(
           <Select value={sort} onValueChange={(value) => { setSort(value as ArticleListSort); setPage(1); }}>
-            <SelectTrigger className="h-10 border-border/70"><SelectValue placeholder="Sort" /></SelectTrigger>
+            <SelectTrigger className={FILTER_SELECT_CLASS}><SelectValue placeholder="Sort" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="recent_desc">Sort: Most Recent</SelectItem>
               <SelectItem value="year_desc">Sort: Year (Newest)</SelectItem>
@@ -470,125 +463,76 @@ const ArticlesList = () => {
               <SelectItem value="qa_asc">Sort: QA (Lowest)</SelectItem>
             </SelectContent>
           </Select>
+        )}
+        filtersOpen={showAdvancedFilters}
+        onFiltersOpenChange={setShowAdvancedFilters}
+        activeFilterCount={advancedFiltersCount}
+        onClear={clearFilters}
+        quickFilters={(
+          <>
+            <FilterChipRow label="Status">
+              {STATUS_FILTERS.map((item) => (
+                <FilterChip key={item.key} active={status === item.key} onClick={() => { setStatus(item.key); setPage(1); }}>
+                  {item.label}
+                </FilterChip>
+              ))}
+            </FilterChipRow>
+            <FilterChipRow label="Verification">
+              {VERIFICATION_FILTERS.map(({ key, label }) => (
+                <FilterChip key={key} active={verificationFilters.has(key)} onClick={() => toggleVerificationFilter(key)}>
+                  {label}
+                </FilterChip>
+              ))}
+              <FilterChip active={needsConsensus} onClick={() => { setNeedsConsensus((value) => !value); setPage(1); }}>
+                Needs consensus
+              </FilterChip>
+            </FilterChipRow>
+          </>
+        )}
+        advancedFilters={(
+          <>
+            <Select value={country} onValueChange={(value) => { setCountry(value); setPage(1); }}>
+              <SelectTrigger className={FILTER_SELECT_CLASS}><SelectValue placeholder="Country" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Countries</SelectItem>
+                {countryOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+              </SelectContent>
+            </Select>
 
-          <Collapsible open={showAdvancedFilters} onOpenChange={setShowAdvancedFilters} className="contents">
-            <CollapsibleTrigger asChild>
-              <Button
-                variant="outline"
-                className="h-10 w-full border-border/70 lg:w-auto"
-                aria-label="Toggle advanced filters"
-              >
-                <SlidersHorizontal className="mr-2 h-4 w-4" />
-                Filters
-                {advancedFiltersCount > 0 ? (
-                  <Badge variant="secondary" className="ml-2 text-[11px]">{advancedFiltersCount}</Badge>
-                ) : null}
-              </Button>
-            </CollapsibleTrigger>
-            <div className="lg:col-span-3">
-              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-background/50 p-2">
-                <span className="px-1 text-sm font-medium text-muted-foreground">Status</span>
-                {STATUS_FILTERS.map((item) => (
-                  <Button
-                    key={item.key}
-                    type="button"
-                    size="sm"
-                    variant={status === item.key ? "default" : "outline"}
-                    className={status === item.key ? "h-8" : "h-8 border-border/70"}
-                    aria-pressed={status === item.key}
-                    onClick={() => {
-                      setStatus(item.key);
-                      setPage(1);
-                    }}
-                  >
-                    {item.label}
-                  </Button>
-                ))}
-              </div>
-            </div>
+            <Select value={sourceDatabase} onValueChange={(value) => { setSourceDatabase(value); setPage(1); }}>
+              <SelectTrigger className={FILTER_SELECT_CLASS}><SelectValue placeholder="Database" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Databases</SelectItem>
+                {sourceDatabaseOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+              </SelectContent>
+            </Select>
 
-            <div className="lg:col-span-3">
-              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-background/50 p-2">
-                <span className="px-1 text-sm font-medium text-muted-foreground">Verification</span>
-                {VERIFICATION_FILTERS.map(({ key, label }) => (
-                  <Button
-                    key={key}
-                    type="button"
-                    size="sm"
-                    variant={verificationFilters.has(key) ? "default" : "outline"}
-                    className={verificationFilters.has(key) ? "h-8" : "h-8 border-border/70"}
-                    aria-pressed={verificationFilters.has(key)}
-                    onClick={() => toggleVerificationFilter(key)}
-                  >
-                    {label}
-                  </Button>
-                ))}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={needsConsensus ? "default" : "outline"}
-                  className={needsConsensus ? "h-8" : "h-8 border-border/70"}
-                  aria-pressed={needsConsensus}
-                  onClick={() => { setNeedsConsensus((value) => !value); setPage(1); }}
-                >
-                  Needs consensus
-                </Button>
-              </div>
-            </div>
+            <Select value={yearFrom} onValueChange={(value) => { setYearFrom(value); if (yearTo !== "all" && value !== "all" && Number(value) > Number(yearTo)) setYearTo(value); setPage(1); }}>
+              <SelectTrigger className={FILTER_SELECT_CLASS}><SelectValue placeholder="Year From" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Year From</SelectItem>
+                {yearOptions.map((option) => <SelectItem key={`from-${option}`} value={String(option)}>{option}</SelectItem>)}
+              </SelectContent>
+            </Select>
 
-            <CollapsibleContent className="lg:col-span-3">
-              <div className="mt-3 rounded-lg border border-border/60 bg-background/60 p-3">
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <Select value={country} onValueChange={(value) => { setCountry(value); setPage(1); }}>
-                    <SelectTrigger className="h-10 border-border/70"><SelectValue placeholder="Country" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Countries</SelectItem>
-                      {countryOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
+            <Select value={yearTo} onValueChange={(value) => { setYearTo(value); if (yearFrom !== "all" && value !== "all" && Number(value) < Number(yearFrom)) setYearFrom(value); setPage(1); }}>
+              <SelectTrigger className={FILTER_SELECT_CLASS}><SelectValue placeholder="Year To" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Year To</SelectItem>
+                {yearOptions.map((option) => <SelectItem key={`to-${option}`} value={String(option)}>{option}</SelectItem>)}
+              </SelectContent>
+            </Select>
 
-                  <Select value={sourceDatabase} onValueChange={(value) => { setSourceDatabase(value); setPage(1); }}>
-                    <SelectTrigger className="h-10 border-border/70"><SelectValue placeholder="Database" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Databases</SelectItem>
-                      {sourceDatabaseOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-
-                  <Select value={yearFrom} onValueChange={(value) => { setYearFrom(value); if (yearTo !== "all" && value !== "all" && Number(value) > Number(yearTo)) setYearTo(value); setPage(1); }}>
-                    <SelectTrigger className="h-10 border-border/70"><SelectValue placeholder="Year From" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Year From</SelectItem>
-                      {yearOptions.map((option) => <SelectItem key={`from-${option}`} value={String(option)}>{option}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-
-                  <Select value={yearTo} onValueChange={(value) => { setYearTo(value); if (yearFrom !== "all" && value !== "all" && Number(value) < Number(yearFrom)) setYearFrom(value); setPage(1); }}>
-                    <SelectTrigger className="h-10 border-border/70"><SelectValue placeholder="Year To" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Year To</SelectItem>
-                      {yearOptions.map((option) => <SelectItem key={`to-${option}`} value={String(option)}>{option}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-
-                  <Select value={qaMin} onValueChange={(value) => { setQaMin(value); setPage(1); }}>
-                    <SelectTrigger className="h-10 border-border/70"><SelectValue placeholder="QA Min" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">QA Min: Any</SelectItem>
-                      {qaOptions.filter((value) => value !== "all").map((value) => <SelectItem key={`qa-min-${value}`} value={value}>QA Min: {value}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="mt-3 flex justify-end">
-                  <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground" onClick={clearFilters}>
-                    Clear filters
-                  </Button>
-                </div>
-              </div>
-            </CollapsibleContent>
-          </Collapsible>
-        </div>
-      </div>
+            <Select value={qaMin} onValueChange={(value) => { setQaMin(value); setPage(1); }}>
+              <SelectTrigger className={FILTER_SELECT_CLASS}><SelectValue placeholder="QA Min" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">QA Min: Any</SelectItem>
+                {qaOptions.filter((value) => value !== "all").map((value) => <SelectItem key={`qa-min-${value}`} value={value}>QA Min: {value}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </>
+        )}
+      />
 
       {isLoading ? (
         <PageState title="Loading articles..." description="Please wait while we fetch your records." />
@@ -626,33 +570,7 @@ const ArticlesList = () => {
             ))}
           </div>
 
-          <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-muted-foreground">
-              Showing up to {PAGE_SIZE} items per page
-            </p>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage((prev) => Math.max(1, prev - 1))}
-                aria-label="Go to previous page"
-              >
-                <ChevronLeft className="mr-1 h-4 w-4" />
-                Prev
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page >= totalPages}
-                onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
-                aria-label="Go to next page"
-              >
-                Next
-                <ChevronRight className="ml-1 h-4 w-4" />
-              </Button>
-            </div>
-          </div>
+          <ListPagination page={page} totalPages={totalPages} totalItems={totalCount} pageSize={PAGE_SIZE} onPageChange={setPage} />
         </>
       )}
 

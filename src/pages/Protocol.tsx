@@ -16,7 +16,8 @@ import ProtocolSummary from "@/components/protocol/ProtocolSummary";
 import QaEditor, { type QaForm } from "@/components/protocol/QaEditor";
 import QuestionsEditor, { type QuestionForm } from "@/components/protocol/QuestionsEditor";
 import { useAuthUserId } from "@/contexts/auth-user-id";
-import { protocolKeys } from "@/lib/article-query-keys";
+import { protocolKeys, screeningKeys } from "@/lib/article-query-keys";
+import { buildSourceCounts, fetchScreeningRecords } from "@/lib/screening";
 import { RESEARCH_QUESTIONS } from "@/lib/constants";
 import { QA_QUESTIONS } from "@/lib/qa-questions";
 import {
@@ -123,6 +124,9 @@ const Protocol = () => {
   const { data: qaItems, isSuccess: qaLoaded } = useQuery({ queryKey: [...protocolKey, "qa-items"], queryFn: fetchProtocolQaItems, enabled: Boolean(userId) });
   const { data: databases = [] } = useQuery({ queryKey: protocolKeys.databases(userId), queryFn: fetchProtocolDatabases, enabled: Boolean(userId) });
 
+  const { data: screeningRecords = [] } = useQuery({ queryKey: screeningKeys.records(userId), queryFn: fetchScreeningRecords, enabled: Boolean(userId) });
+  const sourceCounts = useMemo(() => buildSourceCounts(screeningRecords), [screeningRecords]);
+
   const ready = protocolLoaded && criteriaLoaded && questionsLoaded && qaLoaded;
 
   useEffect(() => {
@@ -223,7 +227,7 @@ const Protocol = () => {
     }
   };
 
-  const totalResults = databases.reduce((sum, database) => sum + (database.results_count ?? 0), 0);
+  const totalResults = screeningRecords.length;
 
   return (
     <div className="space-y-6">
@@ -269,7 +273,7 @@ const Protocol = () => {
             </TabsContent>
 
             <TabsContent value="databases">
-              <DatabasesTab databases={databases} onSave={handleSaveDatabase} onDelete={handleDeleteDatabase} />
+              <DatabasesTab databases={databases} sourceCounts={sourceCounts} onSave={handleSaveDatabase} onDelete={handleDeleteDatabase} />
             </TabsContent>
 
             <TabsContent value="eligibility" className="grid gap-8 md:grid-cols-2">
