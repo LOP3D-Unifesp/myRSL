@@ -91,7 +91,7 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
     e.target.value = "";
     try {
       const result = await importMutation.mutateAsync(file);
-      setResults(String(result.total));
+      setResults((current) => String(Math.max(Number(current) || 0, result.total)));
       if (!searchedAt) setSearchedAt(new Date(file.lastModified).toISOString().split("T")[0]);
       setLastImportByType(result.by_type);
       setSessionImports((prev) => [...prev, { id: result.file_id, storagePath: result.storage_path }]);
@@ -116,7 +116,8 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
 
   const handleDelete = async (id: string, storagePath: string, deleteRecords: boolean) => {
     try {
-      await deleteMutation.mutateAsync({ id, storagePath, deleteRecords });
+      const newResults = await deleteMutation.mutateAsync({ id, storagePath, deleteRecords });
+      setResults(newResults != null ? String(newResults) : "");
       toast.success(deleteRecords ? "File and unclassified records removed" : "File removed");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Delete failed");
