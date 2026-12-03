@@ -56,7 +56,7 @@ const BulkActionBar = ({ selectedCount, filteredCount, allFilteredSelected, crit
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
+      <div role="toolbar" aria-label="Bulk actions" className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
         <span className="text-sm font-medium">{selectedCount} selected</span>
         {!allFilteredSelected && filteredCount > selectedCount ? (
           <Button variant="link" size="sm" className="h-auto p-0" onClick={onSelectAllFiltered}>Select all {filteredCount}</Button>

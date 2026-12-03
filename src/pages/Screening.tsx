@@ -11,7 +11,6 @@ import { FILTER_SELECT_CLASS, FilterChip, FilterChipRow, ListToolbar } from "@/c
 import PageHeader from "@/components/layout/PageHeader";
 import PageState from "@/components/layout/PageState";
 import BulkActionBar from "@/components/screening/BulkActionBar";
-import DecisionDialog from "@/components/screening/DecisionDialog";
 import DuplicatesDialog from "@/components/screening/DuplicatesDialog";
 import ImportDialog from "@/components/screening/ImportDialog";
 import ScreeningRecordCard from "@/components/screening/ScreeningRecordCard";
@@ -70,7 +69,6 @@ const Screening = () => {
   const [showAdvanced, setShowAdvanced] = useState(
     ["year_from", "year_to", "criterion", "article"].some((key) => searchParams.has(key)),
   );
-  const [decidingId, setDecidingId] = useState<string | null>(null);
   const [fetchingCitations, setFetchingCitations] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -83,8 +81,6 @@ const Screening = () => {
     queryFn: fetchProtocolCriteria,
     enabled: Boolean(userId),
   });
-
-  const deciding = useMemo(() => records.find((record) => record.id === decidingId) ?? null, [records, decidingId]);
 
   const counts = useMemo(() => {
     const result: Record<ScreeningStatus, number> = { accepted: 0, rejected: 0, duplicate: 0, unclassified: 0 };
@@ -192,22 +188,6 @@ const Screening = () => {
     } catch {
       toast.error("Failed to save the decision.");
       throw new Error("save failed");
-    }
-  };
-
-  const decidingIndex = deciding ? filtered.findIndex((record) => record.id === deciding.id) : -1;
-  const prevId = decidingIndex > 0 ? filtered[decidingIndex - 1].id : null;
-  const nextId = decidingIndex >= 0 && decidingIndex < filtered.length - 1 ? filtered[decidingIndex + 1].id : null;
-
-  // After "Save & next": prefer the next unclassified record in the current list, else the plain next one.
-  const handleSavedAndNext = (savedId: string) => {
-    const index = filtered.findIndex((record) => record.id === savedId);
-    const after = index >= 0 ? filtered.slice(index + 1) : filtered;
-    const target = after.find((record) => record.status === "unclassified") ?? after[0];
-    if (target) setDecidingId(target.id);
-    else {
-      setDecidingId(null);
-      toast.info("No more records in this list.");
     }
   };
 
@@ -481,9 +461,10 @@ const Screening = () => {
               <ScreeningRecordCard
                 key={record.id}
                 record={record}
+                criteria={criteria}
                 selected={selected.has(record.id)}
                 onSelectedChange={(checked) => toggleRow(record.id, checked)}
-                onDecide={() => setDecidingId(record.id)}
+                onSave={handleSave}
                 onCreateArticle={() => handleCreateArticle(record)}
               />
             ))}
@@ -493,16 +474,6 @@ const Screening = () => {
         </>
       )}
 
-      <DecisionDialog
-        record={deciding}
-        criteria={criteria}
-        position={decidingIndex >= 0 ? { index: decidingIndex + 1, total: filtered.length } : null}
-        onClose={() => setDecidingId(null)}
-        onSave={handleSave}
-        onPrev={prevId ? () => setDecidingId(prevId) : null}
-        onNext={nextId ? () => setDecidingId(nextId) : null}
-        onSaved={handleSavedAndNext}
-      />
       <DuplicatesDialog open={duplicatesOpen} groups={duplicateGroups} onOpenChange={setDuplicatesOpen} onApply={handleApplyDuplicates} />
       <ImportDialog open={importOpen} criteria={criteria} onOpenChange={setImportOpen} onImported={handleImported} />
     </div>

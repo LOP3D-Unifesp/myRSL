@@ -110,10 +110,10 @@ describe("Screening page", () => {
     mocks.saveDecisionMock.mockResolvedValue({});
     renderPage();
     const row = (await screen.findByText("Third duplicate")).closest('[role="listitem"]') as HTMLElement;
-    fireEvent.click(within(row).getByRole("button", { name: "Decide" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Duplicate" }));
 
-    fireEvent.change(await screen.findByLabelText("Comments"), { target: { value: "same as r1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save decision" }));
+    fireEvent.change(within(row).getByLabelText("Comments"), { target: { value: "same as r1" } });
+    fireEvent.click(within(row).getByRole("button", { name: "Save decision" }));
 
     await waitFor(() => expect(mocks.saveDecisionMock).toHaveBeenCalled());
     expect(mocks.saveDecisionMock).toHaveBeenCalledWith("r3", { status: "duplicate", criterion_code: null, comments: "same as r1" }, "duplicate", null);
@@ -145,7 +145,7 @@ describe("Screening page", () => {
     fireEvent.click(within(third).getByRole("checkbox"));
 
     expect(await screen.findByText("2 selected")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    fireEvent.click(within(screen.getByRole("toolbar", { name: "Bulk actions" })).getByRole("button", { name: "Duplicate" }));
     // both records already have a different decision, so the batch asks for confirmation first
     fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
 
@@ -153,5 +153,24 @@ describe("Screening page", () => {
     const [targets, decision] = mocks.saveBulkMock.mock.calls[0];
     expect(targets.map((t: { id: string }) => t.id).sort()).toEqual(["r1", "r3"]);
     expect(decision).toEqual({ status: "duplicate", criterion_code: null });
+  });
+});
+
+describe("Screening card", () => {
+  it("shows the full abstract and saves a new decision in place", async () => {
+    mocks.fetchCriteriaMock.mockResolvedValue([
+      { id: "c1", review_id: "rev", kind: "inclusion", code: "IC1", text: "Reports on control", position: 0 },
+    ]);
+    mocks.fetchRecordsMock.mockResolvedValue([record({ id: "r9", title: "Open case", abstract: "Full abstract text", keywords: "emg; children" })]);
+    mocks.saveDecisionMock.mockResolvedValue({});
+    renderPage();
+    const card = (await screen.findByText("Open case")).closest('[role="listitem"]') as HTMLElement;
+    expect(within(card).getByText("Full abstract text")).toBeInTheDocument();
+    expect(within(card).getByText(/emg; children/)).toBeInTheDocument();
+
+    expect(within(card).getByRole("button", { name: "Save decision" })).toBeDisabled();
+    fireEvent.click(within(card).getByRole("button", { name: "Accept" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Save decision" }));
+    await waitFor(() => expect(mocks.saveDecisionMock).toHaveBeenCalledWith("r9", { status: "accepted", criterion_code: null, comments: null }, "unclassified", null));
   });
 });
