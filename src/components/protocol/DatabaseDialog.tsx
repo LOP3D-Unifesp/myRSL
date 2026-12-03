@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, FileText, Trash2, Upload } from "lucide-react";
+import { ChevronDown, Download, FileText, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -15,7 +15,7 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { useImportProtocolFile, useDeleteProtocolDatabaseFile, useProtocolDatabaseFiles } from "@/hooks/useProtocolDatabases";
 import { toast } from "sonner";
-import type { ProtocolDatabase, ProtocolDatabaseWriteInput } from "@/lib/protocol";
+import { downloadProtocolDatabaseFile, type ProtocolDatabase, type ProtocolDatabaseWriteInput } from "@/lib/protocol";
 
 type Props = {
   open: boolean;
@@ -103,6 +103,14 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
       toast.success(`${file.name}: ${parts.join(", ")}${typeBreakdown ? ` (${typeBreakdown})` : ""}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Import failed");
+    }
+  };
+
+  const handleDownload = async (storagePath: string, fileName: string) => {
+    try {
+      await downloadProtocolDatabaseFile(storagePath, fileName);
+    } catch {
+      toast.error("Could not download this file. Only the person who uploaded it can download it.");
     }
   };
 
@@ -229,6 +237,16 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
                             {f.records_total ?? "?"} in file · {f.records_imported ?? "?"} added · {f.records_skipped ?? "?"} already in review
                             {(f.records_crossdb ?? 0) > 0 ? ` · ${f.records_crossdb} also in another database` : ""}
                           </span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="shrink-0"
+                          aria-label={`Download ${f.file_name}`}
+                          onClick={() => void handleDownload(f.storage_path, f.file_name)}
+                        >
+                          <Download className="h-4 w-4" />
+                        </Button>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button

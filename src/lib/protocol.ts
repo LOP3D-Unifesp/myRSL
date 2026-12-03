@@ -178,6 +178,20 @@ export async function fetchProtocolDatabaseFiles(databaseId: string): Promise<Pr
   return data ?? [];
 }
 
+// Downloads an imported file again, under its original name.
+export async function downloadProtocolDatabaseFile(storagePath: string, fileName: string): Promise<void> {
+  const { data, error } = await supabase.storage.from("protocol-files").download(storagePath);
+  if (error) throw error;
+  const url = URL.createObjectURL(data);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 export async function deleteProtocolDatabaseFile(
   id: string,
   storagePath: string,
