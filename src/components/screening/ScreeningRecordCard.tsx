@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ProtocolCriterion } from "@/lib/protocol";
 import {
@@ -66,6 +65,7 @@ const ScreeningRecordCard = ({ record, criteria, selected, onSelectedChange, onS
   const nextComments = comments.trim() || null;
   const dirty = status !== savedStatus || nextCriterion !== record.criterion_code || nextComments !== (record.comments ?? null);
 
+  const savedCriterion = criteria.find((item) => item.code === record.criterion_code) ?? null;
   const abstract = record.abstract ?? "";
   const longAbstract = abstract.length > ABSTRACT_CLAMP_CHARS;
   const meta = [record.journal, record.year, record.document_type].filter(Boolean).join(" · ");
@@ -97,14 +97,22 @@ const ScreeningRecordCard = ({ record, criteria, selected, onSelectedChange, onS
           />
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-semibold leading-snug text-foreground">{record.title ?? "(no title)"}</h3>
+              <h3 className="text-lg font-semibold leading-snug text-foreground">{record.title ?? "(no title)"}</h3>
               <StatusBadge tone={STATUS_TONE[savedStatus]}>{SCREENING_STATUS_LABELS[savedStatus]}</StatusBadge>
             </div>
-            {record.authors ? <p className="text-sm text-foreground/90">{record.authors}</p> : null}
+            {savedCriterion ? (
+              <p className="rounded-md border border-border/60 bg-muted/30 px-3 py-2 text-sm">
+                <span className="font-semibold">{savedStatus === "accepted" ? "Inclusion" : "Exclusion"} criterion {savedCriterion.code}:</span>{" "}
+                {savedCriterion.text}
+              </p>
+            ) : record.criterion_code ? (
+              <p className="text-sm text-muted-foreground">Criterion {record.criterion_code}</p>
+            ) : null}
+            {record.authors ? <p className="text-base text-foreground/90">{record.authors}</p> : null}
             <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               {meta ? <span>{meta}</span> : null}
-              {record.source_database ? <Badge variant="outline" className="text-[11px]">{record.source_database}</Badge> : null}
-              <Badge variant="secondary" className="font-mono text-[11px]" title={record.citation_source ? `Source: ${record.citation_source}` : undefined}>
+              {record.source_database ? <Badge variant="outline" className="text-xs">{record.source_database}</Badge> : null}
+              <Badge variant="secondary" className="font-mono text-xs" title={record.citation_source ? `Source: ${record.citation_source}` : undefined}>
                 {record.citation_count != null ? `${record.citation_count} cited` : "Citations n/a"}
               </Badge>
               {record.doi ? (
@@ -134,21 +142,21 @@ const ScreeningRecordCard = ({ record, criteria, selected, onSelectedChange, onS
         </div>
 
         <div className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3">
-          {record.keywords ? <p className="text-xs"><span className="font-medium">Keywords:</span> {record.keywords}</p> : null}
-          <p className="text-xs font-medium">Abstract</p>
+          {record.keywords ? <p className="text-sm"><span className="font-medium">Keywords:</span> {record.keywords}</p> : null}
+          <p className="text-sm font-medium">Abstract</p>
           {abstract ? (
             <>
-              <p className="whitespace-pre-line text-sm leading-relaxed">
+              <p className="whitespace-pre-line text-base leading-relaxed">
                 {expanded || !longAbstract ? abstract : `${abstract.slice(0, ABSTRACT_CLAMP_CHARS).trimEnd()}…`}
               </p>
               {longAbstract ? (
-                <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setExpanded((value) => !value)}>
+                <Button variant="link" className="h-auto p-0 text-sm" onClick={() => setExpanded((value) => !value)}>
                   {expanded ? "Show less" : "Show full abstract"}
                 </Button>
               ) : null}
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">No abstract available for this record.</p>
+            <p className="text-base text-muted-foreground">No abstract available for this record.</p>
           )}
         </div>
 
@@ -159,31 +167,43 @@ const ScreeningRecordCard = ({ record, criteria, selected, onSelectedChange, onS
               <Button
                 key={item.status}
                 type="button"
-                size="sm"
                 variant={status === item.status ? "default" : "outline"}
-                className={status === item.status ? "h-8" : "h-8 border-border/70"}
+                className={status === item.status ? "" : "border-border/70"}
                 aria-pressed={status === item.status}
                 onClick={() => { setStatus(item.status); setCriterion(NO_CRITERION); }}
               >
                 {item.label}
               </Button>
             ))}
-            {kind ? (
-              <Select value={criterion} onValueChange={setCriterion}>
-                <SelectTrigger className="h-8 w-full max-w-xs border-border/70 sm:w-72" aria-label={kind === "inclusion" ? "Inclusion criterion" : "Exclusion criterion"}>
-                  <SelectValue placeholder="Criterion" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NO_CRITERION}>{kind === "inclusion" ? "Inclusion criterion: not specified" : "Exclusion criterion: not specified"}</SelectItem>
-                  {options.map((item) => (
-                    <SelectItem key={item.code} value={item.code}>
-                      {item.code} - {item.text.length > 80 ? `${item.text.slice(0, 80)}...` : item.text}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : null}
           </div>
+
+          {kind ? (
+            <fieldset className="space-y-1.5">
+              <legend className="px-1 text-sm font-medium text-muted-foreground">
+                {kind === "inclusion" ? "Which inclusion criterion?" : "Which exclusion criterion?"}
+              </legend>
+              <div className="space-y-1">
+                {options.map((item) => (
+                  <label
+                    key={item.code}
+                    className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2 text-sm leading-snug transition-colors hover:bg-muted/40 ${criterion === item.code ? "border-primary/50 bg-primary/5" : "border-border/60"}`}
+                  >
+                    <input
+                      type="radio"
+                      name={`criterion-${record.id}`}
+                      className="mt-1"
+                      checked={criterion === item.code}
+                      onChange={() => setCriterion(item.code)}
+                    />
+                    <span><span className="font-semibold">{item.code}</span> - {item.text}</span>
+                  </label>
+                ))}
+                {criterion !== NO_CRITERION ? (
+                  <Button variant="link" className="h-auto p-0 text-sm" onClick={() => setCriterion(NO_CRITERION)}>Clear criterion</Button>
+                ) : null}
+              </div>
+            </fieldset>
+          ) : null}
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <Textarea

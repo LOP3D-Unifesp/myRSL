@@ -170,7 +170,9 @@ describe("Screening card", () => {
 
     expect(within(card).getByRole("button", { name: "Save decision" })).toBeDisabled();
     fireEvent.click(within(card).getByRole("button", { name: "Accept" }));
+    // the full text of each inclusion criterion is listed, not truncated
+    fireEvent.click(within(card).getByLabelText(/Reports on control/));
     fireEvent.click(within(card).getByRole("button", { name: "Save decision" }));
-    await waitFor(() => expect(mocks.saveDecisionMock).toHaveBeenCalledWith("r9", { status: "accepted", criterion_code: null, comments: null }, "unclassified", null));
+    await waitFor(() => expect(mocks.saveDecisionMock).toHaveBeenCalledWith("r9", { status: "accepted", criterion_code: "IC1", comments: null }, "unclassified", null));
   });
 });
