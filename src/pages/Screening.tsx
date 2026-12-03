@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, FilePlus2, ListChecks, Search, SlidersHorizontal, Upload } from "lucide-react";
+import { ExternalLink, FilePlus2, ListChecks, Loader2, Quote, Search, SlidersHorizontal, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,12 +14,13 @@ import PageHeader from "@/components/layout/PageHeader";
 import DecisionDialog from "@/components/screening/DecisionDialog";
 import ImportDialog from "@/components/screening/ImportDialog";
 import { useAuthUserId } from "@/contexts/auth-user-id";
-import { articleKeys, protocolKeys } from "@/lib/article-query-keys";
+import { articleKeys, protocolKeys, screeningKeys } from "@/lib/article-query-keys";
 import { createArticle, fetchArticleSummaries } from "@/lib/articles";
 import { fetchProtocolCriteria } from "@/lib/protocol";
 import {
   SCREENING_STATUSES,
   SCREENING_STATUS_LABELS,
+  enrichScreeningRecords,
   fetchScreeningRecords,
   isScreeningStatus,
   linkRecordToArticle,
@@ -33,9 +34,6 @@ import type { ParsifalImportResult } from "@/lib/screening-import";
 
 const PAGE_SIZE = 25;
 
-export const screeningKeys = {
-  records: (userId: string | null | undefined) => ["screening-records", userId ?? "no-user"] as const,
-};
 
 const STATUS_VARIANT: Record<ScreeningStatus, "default" | "secondary" | "outline" | "destructive"> = {
   accepted: "default",
@@ -45,14 +43,14 @@ const STATUS_VARIANT: Record<ScreeningStatus, "default" | "secondary" | "outline
 };
 
 type ArticleFilter = "all" | "linked" | "unlinked";
-type ScreeningSort = "title_asc" | "year_desc" | "year_asc" | "database" | "decided_desc";
+type ScreeningSort = "title_asc" | "year_desc" | "year_asc" | "database" | "decided_desc" | "citations_desc";
 
 function parseArticleFilter(value: string | null): ArticleFilter {
   return value === "linked" || value === "unlinked" ? value : "all";
 }
 
 function parseSort(value: string | null): ScreeningSort {
-  return value === "year_desc" || value === "year_asc" || value === "database" || value === "decided_desc" ? value : "title_asc";
+  return value === "year_desc" || value === "year_asc" || value === "database" || value === "decided_desc" || value === "citations_desc" ? value : "title_asc";
 }
 
 const Screening = () => {
@@ -74,7 +72,8 @@ const Screening = () => {
   const [showAdvanced, setShowAdvanced] = useState(
     ["database", "year_from", "year_to", "criterion", "article"].some((key) => searchParams.has(key)),
   );
-  const [deciding, setDeciding] = useState<ScreeningRecord | null>(null);
+  const [decidingId, setDecidingId] = useState<string | null>(null);
+  const [fetchingCitations, setFetchingCitations] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
 
   const { data: records = [], isLoading } = useQuery({ queryKey: screeningKeys.records(userId), queryFn: fetchScreeningRecords, enabled: Boolean(userId) });
@@ -83,6 +82,8 @@ const Screening = () => {
     queryFn: fetchProtocolCriteria,
     enabled: Boolean(userId),
   });
+
+  const deciding = useMemo(() => records.find((record) => record.id === decidingId) ?? null, [records, decidingId]);
 
   const counts = useMemo(() => {
     const result: Record<ScreeningStatus, number> = { accepted: 0, rejected: 0, duplicate: 0, unclassified: 0 };
@@ -127,6 +128,7 @@ const Screening = () => {
       if (sort === "year_desc") return (y.year ?? 0) - (x.year ?? 0) || byTitle(x, y);
       if (sort === "year_asc") return (x.year ?? 9999) - (y.year ?? 9999) || byTitle(x, y);
       if (sort === "database") return (x.source_database ?? "").localeCompare(y.source_database ?? "") || byTitle(x, y);
+      if (sort === "citations_desc") return (y.citation_count ?? -1) - (x.citation_count ?? -1) || byTitle(x, y);
       if (sort === "decided_desc") return (y.screened_at ?? "").localeCompare(x.screened_at ?? "") || byTitle(x, y);
       return byTitle(x, y);
     });
@@ -172,13 +174,45 @@ const Screening = () => {
   const refresh = () => queryClient.invalidateQueries({ queryKey: screeningKeys.records(userId) });
 
   const handleSave = async (id: string, decision: ScreeningDecision) => {
+    const current = records.find((r) => r.id === id);
     try {
-      await saveScreeningDecision(id, decision);
+      const currentStatus = current?.status && isScreeningStatus(current.status) ? current.status : undefined;
+      await saveScreeningDecision(id, decision, currentStatus, current?.article_id);
       await refresh();
       toast.success("Decision saved.");
     } catch {
       toast.error("Failed to save the decision.");
       throw new Error("save failed");
+    }
+  };
+
+  const decidingIndex = deciding ? filtered.findIndex((record) => record.id === deciding.id) : -1;
+  const prevId = decidingIndex > 0 ? filtered[decidingIndex - 1].id : null;
+  const nextId = decidingIndex >= 0 && decidingIndex < filtered.length - 1 ? filtered[decidingIndex + 1].id : null;
+
+  // After "Save & next": prefer the next unclassified record in the current list, else the plain next one.
+  const handleSavedAndNext = (savedId: string) => {
+    const index = filtered.findIndex((record) => record.id === savedId);
+    const after = index >= 0 ? filtered.slice(index + 1) : filtered;
+    const target = after.find((record) => record.status === "unclassified") ?? after[0];
+    if (target) setDecidingId(target.id);
+    else {
+      setDecidingId(null);
+      toast.info("No more records in this list.");
+    }
+  };
+
+  const handleFetchCitations = async () => {
+    setFetchingCitations(true);
+    try {
+      const result = await enrichScreeningRecords();
+      await refresh();
+      if (result.checked === 0) toast.info("No records are waiting for citation data.");
+      else toast.success(`Citation data found for ${result.updated} of ${result.checked} records.`);
+    } catch {
+      toast.error("Could not fetch citations right now. Try again later.");
+    } finally {
+      setFetchingCitations(false);
     }
   };
 
@@ -216,7 +250,14 @@ const Screening = () => {
         title="Screening"
         subtitle="Records identified in the searches and the decision taken on each one."
         titleIcon={<ListChecks className="h-6 w-6" />}
-        actions={<Button onClick={() => setImportOpen(true)}><Upload className="mr-2 h-4 w-4" />Import from Parsifal</Button>}
+        actions={(
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={handleFetchCitations} disabled={fetchingCitations || records.length === 0}>
+              {fetchingCitations ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Quote className="mr-2 h-4 w-4" />}Fetch citations
+            </Button>
+            <Button onClick={() => setImportOpen(true)}><Upload className="mr-2 h-4 w-4" />Import from Parsifal</Button>
+          </div>
+        )}
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
@@ -262,6 +303,7 @@ const Screening = () => {
                   <SelectItem value="year_desc">Sort: Year (Newest)</SelectItem>
                   <SelectItem value="year_asc">Sort: Year (Oldest)</SelectItem>
                   <SelectItem value="database">Sort: Database</SelectItem>
+                  <SelectItem value="citations_desc">Sort: Most cited</SelectItem>
                   <SelectItem value="decided_desc">Sort: Recently decided</SelectItem>
                 </SelectContent>
               </Select>
@@ -365,6 +407,7 @@ const Screening = () => {
                   <TableHead>Title</TableHead>
                   <TableHead>Database</TableHead>
                   <TableHead>Year</TableHead>
+                  <TableHead>Cited</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Criterion</TableHead>
                   <TableHead className="w-40" />
@@ -376,7 +419,9 @@ const Screening = () => {
                   return (
                     <TableRow key={record.id}>
                       <TableCell className="max-w-md">
-                        <p className="line-clamp-2 font-medium">{record.title ?? "(no title)"}</p>
+                        <button type="button" className="line-clamp-2 text-left font-medium hover:underline" onClick={() => setDecidingId(record.id)}>
+                          {record.title ?? "(no title)"}
+                        </button>
                         <p className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
                           <span className="truncate">{record.authors ?? ""}</span>
                           {record.url ? (
@@ -388,11 +433,12 @@ const Screening = () => {
                       </TableCell>
                       <TableCell>{record.source_database ?? "-"}</TableCell>
                       <TableCell>{record.year ?? "-"}</TableCell>
+                      <TableCell>{record.citation_count ?? "-"}</TableCell>
                       <TableCell><Badge variant={STATUS_VARIANT[recordStatus]}>{SCREENING_STATUS_LABELS[recordStatus]}</Badge></TableCell>
                       <TableCell>{record.criterion_code ?? "-"}</TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-1">
-                          <Button size="sm" variant="outline" onClick={() => setDeciding(record)}>Decide</Button>
+                          <Button size="sm" variant="outline" onClick={() => setDecidingId(record.id)}>Decide</Button>
                           {record.article_id ? (
                             <Button size="sm" variant="ghost" asChild>
                               <Link to={`/articles/${record.article_id}`}>Article</Link>
@@ -423,7 +469,16 @@ const Screening = () => {
         </CardContent>
       </Card>
 
-      <DecisionDialog record={deciding} criteria={criteria} onClose={() => setDeciding(null)} onSave={handleSave} />
+      <DecisionDialog
+        record={deciding}
+        criteria={criteria}
+        position={decidingIndex >= 0 ? { index: decidingIndex + 1, total: filtered.length } : null}
+        onClose={() => setDecidingId(null)}
+        onSave={handleSave}
+        onPrev={prevId ? () => setDecidingId(prevId) : null}
+        onNext={nextId ? () => setDecidingId(nextId) : null}
+        onSaved={handleSavedAndNext}
+      />
       <ImportDialog open={importOpen} criteria={criteria} onOpenChange={setImportOpen} onImported={handleImported} />
     </div>
   );

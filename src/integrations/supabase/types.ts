@@ -1,674 +1,346 @@
-export type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | { [key: string]: Json | undefined }
-  | Json[]
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.1"
-  }
-  public: {
-    Tables: {
-      article_qa_assessments: {
-        Row: {
-          article_id: string
-          created_at: string
-          id: string
-          qa_q1: string | null
-          qa_q2: string | null
-          qa_q3: string | null
-          qa_q4: string | null
-          qa_q5: string | null
-          qa_q6: string | null
-          qa_q7: string | null
-          qa_q8: string | null
-          qa_q9: string | null
-          qa_q10: string | null
-          qa_score: number | null
-          review_id: string
-          reviewer_id: string | null
-          reviewer_slot: number
-          updated_at: string
-        }
-        Insert: {
-          article_id: string
-          created_at?: string
-          id?: string
-          qa_q1?: string | null
-          qa_q2?: string | null
-          qa_q3?: string | null
-          qa_q4?: string | null
-          qa_q5?: string | null
-          qa_q6?: string | null
-          qa_q7?: string | null
-          qa_q8?: string | null
-          qa_q9?: string | null
-          qa_q10?: string | null
-          qa_score?: number | null
-          review_id?: string
-          reviewer_id?: string | null
-          reviewer_slot: number
-          updated_at?: string
-        }
-        Update: {
-          article_id?: string
-          created_at?: string
-          id?: string
-          qa_q1?: string | null
-          qa_q2?: string | null
-          qa_q3?: string | null
-          qa_q4?: string | null
-          qa_q5?: string | null
-          qa_q6?: string | null
-          qa_q7?: string | null
-          qa_q8?: string | null
-          qa_q9?: string | null
-          qa_q10?: string | null
-          qa_score?: number | null
-          review_id?: string
-          reviewer_id?: string | null
-          reviewer_slot?: number
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      articles: {
-        Row: {
-          abstract: string | null
-          age_range: string | null
-          amputation_cause: string[] | null
-          amputation_level: string[] | null
-          author: string | null
-          control_strategy: string[] | null
-          country: string | null
-          created_at: string
-          dof: string | null
-          doi: string | null
-          feedback_modalities: string[] | null
-          feedback_modalities_text: string | null
-          first_author: string | null
-          functional_tests: string[] | null
-          gaps: string | null
-          growth_accommodation: string | null
-          has_pediatric_participants: string | null
-          id: string
-          review_id: string
-          is_draft: boolean
-          last_author: string | null
-          manufacturing_method: string | null
-          pdf_url: string | null
-          pediatric_approach: string | null
-          primary_research_question: string | null
-          prosthesis_level: string | null
-          prosthesis_name: string | null
-          publication_place: string | null
-          publication_type: string | null
-          q1: string | null
-          q2: string | null
-          q3: string | null
-          q4: string | null
-          q5: string | null
-          qa_q1: string | null
-          qa_q10: string | null
-          qa_q2: string | null
-          qa_q3: string | null
-          qa_q4: string | null
-          qa_q5: string | null
-          qa_q6: string | null
-          qa_q7: string | null
-          qa_q8: string | null
-          qa_q9: string | null
-          qa_consensus_status: string
-          qa_score: number | null
-          quantitative_results: string | null
-          research_questions: string[] | null
-          review_status: string
-          sample_size: number | null
-          sensors: string[] | null
-          sensors_used: string | null
-          source_database: string | null
-          setting: string[] | null
-          statistical_tests_performed: string | null
-          statistical_tests_specified: string | null
-          study_design: string | null
-          study_id: string | null
-          technical_challenges: string | null
-          technical_innovation: string | null
-          title: string | null
-          universities: string | null
-          updated_at: string
-          usage_outcomes: string | null
-          user_id: string
-          verify_peer1: boolean
-          verify_peer2: boolean
-          verify_qa3: boolean
-          verify_qa4: boolean
-          verify_peer1_at: string | null
-          verify_peer1_by: string | null
-          verify_peer2_at: string | null
-          verify_peer2_by: string | null
-          verify_qa3_at: string | null
-          verify_qa3_by: string | null
-          verify_qa4_at: string | null
-          verify_qa4_by: string | null
-          year: number | null
-        }
-        Insert: {
-          abstract?: string | null
-          age_range?: string | null
-          amputation_cause?: string[] | null
-          amputation_level?: string[] | null
-          author?: string | null
-          control_strategy?: string[] | null
-          country?: string | null
-          created_at?: string
-          dof?: string | null
-          doi?: string | null
-          feedback_modalities?: string[] | null
-          feedback_modalities_text?: string | null
-          first_author?: string | null
-          functional_tests?: string[] | null
-          gaps?: string | null
-          growth_accommodation?: string | null
-          has_pediatric_participants?: string | null
-          id?: string
-          review_id?: string
-          is_draft?: boolean
-          last_author?: string | null
-          manufacturing_method?: string | null
-          pdf_url?: string | null
-          pediatric_approach?: string | null
-          primary_research_question?: string | null
-          prosthesis_level?: string | null
-          prosthesis_name?: string | null
-          publication_place?: string | null
-          publication_type?: string | null
-          q1?: string | null
-          q2?: string | null
-          q3?: string | null
-          q4?: string | null
-          q5?: string | null
-          qa_q1?: string | null
-          qa_q10?: string | null
-          qa_q2?: string | null
-          qa_q3?: string | null
-          qa_q4?: string | null
-          qa_q5?: string | null
-          qa_q6?: string | null
-          qa_q7?: string | null
-          qa_q8?: string | null
-          qa_q9?: string | null
-          qa_consensus_status?: string
-          qa_score?: number | null
-          quantitative_results?: string | null
-          research_questions?: string[] | null
-          review_status?: string
-          sample_size?: number | null
-          sensors?: string[] | null
-          sensors_used?: string | null
-          source_database?: string | null
-          setting?: string[] | null
-          statistical_tests_performed?: string | null
-          statistical_tests_specified?: string | null
-          study_design?: string | null
-          study_id?: string | null
-          technical_challenges?: string | null
-          technical_innovation?: string | null
-          title?: string | null
-          universities?: string | null
-          updated_at?: string
-          usage_outcomes?: string | null
-          user_id: string
-          verify_peer1?: boolean
-          verify_peer2?: boolean
-          verify_qa3?: boolean
-          verify_qa4?: boolean
-          verify_peer1_at?: string | null
-          verify_peer1_by?: string | null
-          verify_peer2_at?: string | null
-          verify_peer2_by?: string | null
-          verify_qa3_at?: string | null
-          verify_qa3_by?: string | null
-          verify_qa4_at?: string | null
-          verify_qa4_by?: string | null
-          year?: number | null
-        }
-        Update: {
-          abstract?: string | null
-          age_range?: string | null
-          amputation_cause?: string[] | null
-          amputation_level?: string[] | null
-          author?: string | null
-          control_strategy?: string[] | null
-          country?: string | null
-          created_at?: string
-          dof?: string | null
-          doi?: string | null
-          feedback_modalities?: string[] | null
-          feedback_modalities_text?: string | null
-          first_author?: string | null
-          functional_tests?: string[] | null
-          gaps?: string | null
-          growth_accommodation?: string | null
-          has_pediatric_participants?: string | null
-          id?: string
-          review_id?: string
-          is_draft?: boolean
-          last_author?: string | null
-          manufacturing_method?: string | null
-          pdf_url?: string | null
-          pediatric_approach?: string | null
-          primary_research_question?: string | null
-          prosthesis_level?: string | null
-          prosthesis_name?: string | null
-          publication_place?: string | null
-          publication_type?: string | null
-          q1?: string | null
-          q2?: string | null
-          q3?: string | null
-          q4?: string | null
-          q5?: string | null
-          qa_q1?: string | null
-          qa_q10?: string | null
-          qa_q2?: string | null
-          qa_q3?: string | null
-          qa_q4?: string | null
-          qa_q5?: string | null
-          qa_q6?: string | null
-          qa_q7?: string | null
-          qa_q8?: string | null
-          qa_q9?: string | null
-          qa_consensus_status?: string
-          qa_score?: number | null
-          quantitative_results?: string | null
-          research_questions?: string[] | null
-          review_status?: string
-          sample_size?: number | null
-          sensors?: string[] | null
-          sensors_used?: string | null
-          source_database?: string | null
-          setting?: string[] | null
-          statistical_tests_performed?: string | null
-          statistical_tests_specified?: string | null
-          study_design?: string | null
-          study_id?: string | null
-          technical_challenges?: string | null
-          technical_innovation?: string | null
-          title?: string | null
-          universities?: string | null
-          updated_at?: string
-          usage_outcomes?: string | null
-          user_id?: string
-          verify_peer1?: boolean
-          verify_peer2?: boolean
-          verify_qa3?: boolean
-          verify_qa4?: boolean
-          verify_peer1_at?: string | null
-          verify_peer1_by?: string | null
-          verify_peer2_at?: string | null
-          verify_peer2_by?: string | null
-          verify_qa3_at?: string | null
-          verify_qa3_by?: string | null
-          verify_qa4_at?: string | null
-          verify_qa4_by?: string | null
-          year?: number | null
-        }
-        Relationships: []
-      }
-      protocol_databases: {
-        Row: {
-          created_at: string
-          id: string
-          review_id: string
-          name: string
-          results_count: number | null
-          search_string: string | null
-          searched_at: string | null
-          updated_at: string
-          url: string | null
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          review_id?: string
-          name: string
-          results_count?: number | null
-          search_string?: string | null
-          searched_at?: string | null
-          updated_at?: string
-          url?: string | null
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          review_id?: string
-          name?: string
-          results_count?: number | null
-          search_string?: string | null
-          searched_at?: string | null
-          updated_at?: string
-          url?: string | null
-          user_id?: string
-        }
-        Relationships: []
-      }
-      protocol_criteria: {
-        Row: {
-          code: string
-          id: string
-          kind: string
-          position: number
-          review_id: string
-          text: string
-        }
-        Insert: {
-          code: string
-          id?: string
-          kind: string
-          position?: number
-          review_id: string
-          text: string
-        }
-        Update: {
-          code?: string
-          id?: string
-          kind?: string
-          position?: number
-          review_id?: string
-          text?: string
-        }
-        Relationships: []
-      }
-      protocol_qa_items: {
-        Row: {
-          description: string | null
-          label: string
-          review_id: string
-          slot: string
-        }
-        Insert: {
-          description?: string | null
-          label: string
-          review_id: string
-          slot: string
-        }
-        Update: {
-          description?: string | null
-          label?: string
-          review_id?: string
-          slot?: string
-        }
-        Relationships: []
-      }
-      protocol_questions: {
-        Row: {
-          code: string
-          id: string
-          is_main: boolean
-          label: string
-          position: number
-          review_id: string
-          text: string | null
-        }
-        Insert: {
-          code: string
-          id?: string
-          is_main?: boolean
-          label: string
-          position?: number
-          review_id: string
-          text?: string | null
-        }
-        Update: {
-          code?: string
-          id?: string
-          is_main?: boolean
-          label?: string
-          position?: number
-          review_id?: string
-          text?: string | null
-        }
-        Relationships: []
-      }
-      protocols: {
-        Row: {
-          created_at: string
-          objective: string | null
-          picoc: Json
-          keywords: Json
-          search_string: string | null
-          title: string | null
-          extraction_notes: string | null
-          id: string
-          review_id: string
-          languages: string[] | null
-          period_from: number | null
-          period_to: number | null
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          objective?: string | null
-          picoc?: Json
-          keywords?: Json
-          search_string?: string | null
-          title?: string | null
-          extraction_notes?: string | null
-          id?: string
-          review_id?: string
-          languages?: string[] | null
-          period_from?: number | null
-          period_to?: number | null
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          objective?: string | null
-          picoc?: Json
-          keywords?: Json
-          search_string?: string | null
-          title?: string | null
-          extraction_notes?: string | null
-          id?: string
-          review_id?: string
-          languages?: string[] | null
-          period_from?: number | null
-          period_to?: number | null
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      screening_records: {
-        Row: {
-          abstract: string | null
-          article_id: string | null
-          authors: string | null
-          comments: string | null
-          created_at: string
-          criterion_code: string | null
-          doi: string | null
-          document_type: string | null
-          id: string
-          journal: string | null
-          keywords: string | null
-          review_id: string
-          screened_at: string | null
-          screened_by: string | null
-          source_database: string | null
-          status: string
-          title: string | null
-          updated_at: string
-          url: string | null
-          year: number | null
-        }
-        Insert: {
-          abstract?: string | null
-          article_id?: string | null
-          authors?: string | null
-          comments?: string | null
-          created_at?: string
-          criterion_code?: string | null
-          doi?: string | null
-          document_type?: string | null
-          id?: string
-          journal?: string | null
-          keywords?: string | null
-          review_id: string
-          screened_at?: string | null
-          screened_by?: string | null
-          source_database?: string | null
-          status?: string
-          title?: string | null
-          updated_at?: string
-          url?: string | null
-          year?: number | null
-        }
-        Update: {
-          abstract?: string | null
-          article_id?: string | null
-          authors?: string | null
-          comments?: string | null
-          created_at?: string
-          criterion_code?: string | null
-          doi?: string | null
-          document_type?: string | null
-          id?: string
-          journal?: string | null
-          keywords?: string | null
-          review_id?: string
-          screened_at?: string | null
-          screened_by?: string | null
-          source_database?: string | null
-          status?: string
-          title?: string | null
-          updated_at?: string
-          url?: string | null
-          year?: number | null
-        }
-        Relationships: []
-      }
-      review_members: {
-        Row: {
-          created_at: string
-          reviewer_slot: number | null
-          review_id: string
-          role: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          reviewer_slot?: number | null
-          review_id: string
-          role: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          reviewer_slot?: number | null
-          review_id?: string
-          role?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      reviews: {
-        Row: {
-          created_at: string
-          created_by: string
-          id: string
-          name: string
-        }
-        Insert: {
-          created_at?: string
-          created_by: string
-          id?: string
-          name: string
-        }
-        Update: {
-          created_at?: string
-          created_by?: string
-          id?: string
-          name?: string
-        }
-        Relationships: []
-      }
-      profiles: {
-        Row: {
-          created_at: string
-          full_name: string | null
-          id: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          full_name?: string | null
-          id?: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          full_name?: string | null
-          id?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
+  
+  "graphql_public": {
+          Tables: {
+            [_ in never]: never
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "graphql":
+{ Args: { "extensions"?: Json,"operationName"?: string,"query"?: string,"variables"?: Json }; Returns: Json
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        },"public": {
+          Tables: {
+            "article_qa_assessments": {
+                  Row: {
+                    "article_id": string,"created_at": string,"id": string,"qa_q1": string | null,"qa_q10": string | null,"qa_q2": string | null,"qa_q3": string | null,"qa_q4": string | null,"qa_q5": string | null,"qa_q6": string | null,"qa_q7": string | null,"qa_q8": string | null,"qa_q9": string | null,"qa_score": number | null,"review_id": string,"reviewer_id": string | null,"reviewer_slot": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "article_id": string,"created_at"?: string,"id"?: string,"qa_q1"?: string | null,"qa_q10"?: string | null,"qa_q2"?: string | null,"qa_q3"?: string | null,"qa_q4"?: string | null,"qa_q5"?: string | null,"qa_q6"?: string | null,"qa_q7"?: string | null,"qa_q8"?: string | null,"qa_q9"?: string | null,"qa_score"?: number | null,"review_id": string,"reviewer_id"?: string | null,"reviewer_slot": number,"updated_at"?: string
+                  }
+                  Update: {
+                    "article_id"?: string,"created_at"?: string,"id"?: string,"qa_q1"?: string | null,"qa_q10"?: string | null,"qa_q2"?: string | null,"qa_q3"?: string | null,"qa_q4"?: string | null,"qa_q5"?: string | null,"qa_q6"?: string | null,"qa_q7"?: string | null,"qa_q8"?: string | null,"qa_q9"?: string | null,"qa_score"?: number | null,"review_id"?: string,"reviewer_id"?: string | null,"reviewer_slot"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "article_qa_assessments_article_id_fkey"
+      columns: ["article_id"]
+isOneToOne: false
+      referencedRelation: "articles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "article_qa_assessments_review_id_fkey"
+      columns: ["review_id"]
+isOneToOne: false
+      referencedRelation: "reviews"
+      referencedColumns: ["id"]
     }
-    Views: {
-      [_ in never]: never
+                  ]
+                },"articles": {
+                  Row: {
+                    "abstract": string | null,"age_range": string | null,"amputation_cause": (string)[] | null,"amputation_level": (string)[] | null,"author": string | null,"control_strategy": (string)[] | null,"country": string | null,"created_at": string,"dof": string | null,"doi": string | null,"feedback_modalities": (string)[] | null,"feedback_modalities_text": string | null,"first_author": string | null,"functional_tests": (string)[] | null,"gaps": string | null,"growth_accommodation": string | null,"has_pediatric_participants": string | null,"id": string,"is_draft": boolean,"last_author": string | null,"manufacturing_method": string | null,"pdf_url": string | null,"pediatric_approach": string | null,"primary_research_question": string | null,"prosthesis_level": string | null,"prosthesis_name": string | null,"publication_place": string | null,"publication_type": string | null,"q1": string | null,"q2": string | null,"q3": string | null,"q4": string | null,"q5": string | null,"qa_consensus_status": string,"qa_q1": string | null,"qa_q10": string | null,"qa_q2": string | null,"qa_q3": string | null,"qa_q4": string | null,"qa_q5": string | null,"qa_q6": string | null,"qa_q7": string | null,"qa_q8": string | null,"qa_q9": string | null,"qa_score": number | null,"quantitative_results": string | null,"research_questions": (string)[] | null,"review_id": string,"review_status": string,"sample_size": number | null,"sensors": (string)[] | null,"sensors_used": string | null,"setting": (string)[] | null,"source_database": string | null,"statistical_tests_performed": string | null,"statistical_tests_specified": string | null,"study_design": string | null,"study_id": string | null,"technical_challenges": string | null,"technical_innovation": string | null,"title": string | null,"universities": string | null,"updated_at": string,"usage_outcomes": string | null,"user_id": string,"verify_peer1": boolean,"verify_peer1_at": string | null,"verify_peer1_by": string | null,"verify_peer2": boolean,"verify_peer2_at": string | null,"verify_peer2_by": string | null,"verify_qa3": boolean,"verify_qa3_at": string | null,"verify_qa3_by": string | null,"verify_qa4": boolean,"verify_qa4_at": string | null,"verify_qa4_by": string | null,"year": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "abstract"?: string | null,"age_range"?: string | null,"amputation_cause"?: (string)[] | null,"amputation_level"?: (string)[] | null,"author"?: string | null,"control_strategy"?: (string)[] | null,"country"?: string | null,"created_at"?: string,"dof"?: string | null,"doi"?: string | null,"feedback_modalities"?: (string)[] | null,"feedback_modalities_text"?: string | null,"first_author"?: string | null,"functional_tests"?: (string)[] | null,"gaps"?: string | null,"growth_accommodation"?: string | null,"has_pediatric_participants"?: string | null,"id"?: string,"is_draft"?: boolean,"last_author"?: string | null,"manufacturing_method"?: string | null,"pdf_url"?: string | null,"pediatric_approach"?: string | null,"primary_research_question"?: string | null,"prosthesis_level"?: string | null,"prosthesis_name"?: string | null,"publication_place"?: string | null,"publication_type"?: string | null,"q1"?: string | null,"q2"?: string | null,"q3"?: string | null,"q4"?: string | null,"q5"?: string | null,"qa_consensus_status"?: string,"qa_q1"?: string | null,"qa_q10"?: string | null,"qa_q2"?: string | null,"qa_q3"?: string | null,"qa_q4"?: string | null,"qa_q5"?: string | null,"qa_q6"?: string | null,"qa_q7"?: string | null,"qa_q8"?: string | null,"qa_q9"?: string | null,"qa_score"?: number | null,"quantitative_results"?: string | null,"research_questions"?: (string)[] | null,"review_id": string,"review_status"?: string,"sample_size"?: number | null,"sensors"?: (string)[] | null,"sensors_used"?: string | null,"setting"?: (string)[] | null,"source_database"?: string | null,"statistical_tests_performed"?: string | null,"statistical_tests_specified"?: string | null,"study_design"?: string | null,"study_id"?: string | null,"technical_challenges"?: string | null,"technical_innovation"?: string | null,"title"?: string | null,"universities"?: string | null,"updated_at"?: string,"usage_outcomes"?: string | null,"user_id": string,"verify_peer1"?: boolean,"verify_peer1_at"?: string | null,"verify_peer1_by"?: string | null,"verify_peer2"?: boolean,"verify_peer2_at"?: string | null,"verify_peer2_by"?: string | null,"verify_qa3"?: boolean,"verify_qa3_at"?: string | null,"verify_qa3_by"?: string | null,"verify_qa4"?: boolean,"verify_qa4_at"?: string | null,"verify_qa4_by"?: string | null,"year"?: number | null
+                  }
+                  Update: {
+                    "abstract"?: string | null,"age_range"?: string | null,"amputation_cause"?: (string)[] | null,"amputation_level"?: (string)[] | null,"author"?: string | null,"control_strategy"?: (string)[] | null,"country"?: string | null,"created_at"?: string,"dof"?: string | null,"doi"?: string | null,"feedback_modalities"?: (string)[] | null,"feedback_modalities_text"?: string | null,"first_author"?: string | null,"functional_tests"?: (string)[] | null,"gaps"?: string | null,"growth_accommodation"?: string | null,"has_pediatric_participants"?: string | null,"id"?: string,"is_draft"?: boolean,"last_author"?: string | null,"manufacturing_method"?: string | null,"pdf_url"?: string | null,"pediatric_approach"?: string | null,"primary_research_question"?: string | null,"prosthesis_level"?: string | null,"prosthesis_name"?: string | null,"publication_place"?: string | null,"publication_type"?: string | null,"q1"?: string | null,"q2"?: string | null,"q3"?: string | null,"q4"?: string | null,"q5"?: string | null,"qa_consensus_status"?: string,"qa_q1"?: string | null,"qa_q10"?: string | null,"qa_q2"?: string | null,"qa_q3"?: string | null,"qa_q4"?: string | null,"qa_q5"?: string | null,"qa_q6"?: string | null,"qa_q7"?: string | null,"qa_q8"?: string | null,"qa_q9"?: string | null,"qa_score"?: number | null,"quantitative_results"?: string | null,"research_questions"?: (string)[] | null,"review_id"?: string,"review_status"?: string,"sample_size"?: number | null,"sensors"?: (string)[] | null,"sensors_used"?: string | null,"setting"?: (string)[] | null,"source_database"?: string | null,"statistical_tests_performed"?: string | null,"statistical_tests_specified"?: string | null,"study_design"?: string | null,"study_id"?: string | null,"technical_challenges"?: string | null,"technical_innovation"?: string | null,"title"?: string | null,"universities"?: string | null,"updated_at"?: string,"usage_outcomes"?: string | null,"user_id"?: string,"verify_peer1"?: boolean,"verify_peer1_at"?: string | null,"verify_peer1_by"?: string | null,"verify_peer2"?: boolean,"verify_peer2_at"?: string | null,"verify_peer2_by"?: string | null,"verify_qa3"?: boolean,"verify_qa3_at"?: string | null,"verify_qa3_by"?: string | null,"verify_qa4"?: boolean,"verify_qa4_at"?: string | null,"verify_qa4_by"?: string | null,"year"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "articles_review_id_fkey"
+      columns: ["review_id"]
+isOneToOne: false
+      referencedRelation: "reviews"
+      referencedColumns: ["id"]
     }
-    Functions: {
-      add_review_member: {
-        Args: { p_email: string; p_review_id: string }
-        Returns: undefined
-      }
-      create_review: {
-        Args: { p_name: string }
-        Returns: string
-      }
-      my_reviewer_slot: {
-        Args: { rid: string }
-        Returns: number | null
-      }
-      set_reviewer_slot: {
-        Args: { p_review_id: string; p_slot: number | null; p_user_id: string }
-        Returns: undefined
-      }
-      save_protocol_lists: {
-        Args: { p_criteria: Json; p_qa: Json; p_questions: Json; p_review_id: string }
-        Returns: undefined
-      }
-      list_review_members: {
-        Args: { p_review_id: string }
-        Returns: {
-          email: string
-          full_name: string | null
-          reviewer_slot: number | null
-          role: string
-          user_id: string
-        }[]
-      }
+                  ]
+                },"edge_rate_limits": {
+                  Row: {
+                    "endpoint": string,"ip_address": unknown,"request_count": number,"subject_key": string,"updated_at": string,"user_id": string,"window_start": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "endpoint": string,"ip_address"?: unknown,"request_count"?: number,"subject_key": string,"updated_at"?: string,"user_id": string,"window_start": string
+                  }
+                  Update: {
+                    "endpoint"?: string,"ip_address"?: unknown,"request_count"?: number,"subject_key"?: string,"updated_at"?: string,"user_id"?: string,"window_start"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"profiles": {
+                  Row: {
+                    "created_at": string,"full_name": string | null,"id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"full_name"?: string | null,"id"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"full_name"?: string | null,"id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"protocol_criteria": {
+                  Row: {
+                    "code": string,"id": string,"kind": string,"position": number,"review_id": string,"text": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"id"?: string,"kind": string,"position"?: number,"review_id": string,"text": string
+                  }
+                  Update: {
+                    "code"?: string,"id"?: string,"kind"?: string,"position"?: number,"review_id"?: string,"text"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "protocol_criteria_review_id_fkey"
+      columns: ["review_id"]
+isOneToOne: false
+      referencedRelation: "reviews"
+      referencedColumns: ["id"]
     }
-    Enums: {
-      [_ in never]: never
+                  ]
+                },"protocol_database_files": {
+                  Row: {
+                    "database_id": string,"file_name": string,"file_type": string,"id": string,"records_crossdb": number | null,"records_imported": number | null,"records_skipped": number | null,"records_total": number | null,"review_id": string,"storage_path": string,"uploaded_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "database_id": string,"file_name": string,"file_type": string,"id"?: string,"records_crossdb"?: number | null,"records_imported"?: number | null,"records_skipped"?: number | null,"records_total"?: number | null,"review_id": string,"storage_path": string,"uploaded_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "database_id"?: string,"file_name"?: string,"file_type"?: string,"id"?: string,"records_crossdb"?: number | null,"records_imported"?: number | null,"records_skipped"?: number | null,"records_total"?: number | null,"review_id"?: string,"storage_path"?: string,"uploaded_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "protocol_database_files_database_id_fkey"
+      columns: ["database_id"]
+isOneToOne: false
+      referencedRelation: "protocol_databases"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "protocol_database_files_review_id_fkey"
+      columns: ["review_id"]
+isOneToOne: false
+      referencedRelation: "reviews"
+      referencedColumns: ["id"]
     }
-    CompositeTypes: {
-      [_ in never]: never
+                  ]
+                },"protocol_databases": {
+                  Row: {
+                    "created_at": string,"id": string,"language_filtered": boolean,"name": string,"results_count": number | null,"review_id": string,"search_field": string | null,"search_notes": string | null,"search_string": string | null,"searched_at": string | null,"updated_at": string,"url": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"language_filtered"?: boolean,"name": string,"results_count"?: number | null,"review_id": string,"search_field"?: string | null,"search_notes"?: string | null,"search_string"?: string | null,"searched_at"?: string | null,"updated_at"?: string,"url"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"language_filtered"?: boolean,"name"?: string,"results_count"?: number | null,"review_id"?: string,"search_field"?: string | null,"search_notes"?: string | null,"search_string"?: string | null,"searched_at"?: string | null,"updated_at"?: string,"url"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "protocol_databases_review_id_fkey"
+      columns: ["review_id"]
+isOneToOne: false
+      referencedRelation: "reviews"
+      referencedColumns: ["id"]
     }
-  }
+                  ]
+                },"protocol_qa_items": {
+                  Row: {
+                    "description": string | null,"label": string,"review_id": string,"slot": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "description"?: string | null,"label": string,"review_id": string,"slot": string
+                  }
+                  Update: {
+                    "description"?: string | null,"label"?: string,"review_id"?: string,"slot"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "protocol_qa_items_review_id_fkey"
+      columns: ["review_id"]
+isOneToOne: false
+      referencedRelation: "reviews"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"protocol_questions": {
+                  Row: {
+                    "code": string,"id": string,"is_main": boolean,"label": string,"position": number,"review_id": string,"text": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"id"?: string,"is_main"?: boolean,"label": string,"position"?: number,"review_id": string,"text"?: string | null
+                  }
+                  Update: {
+                    "code"?: string,"id"?: string,"is_main"?: boolean,"label"?: string,"position"?: number,"review_id"?: string,"text"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "protocol_questions_review_id_fkey"
+      columns: ["review_id"]
+isOneToOne: false
+      referencedRelation: "reviews"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"protocols": {
+                  Row: {
+                    "created_at": string,"extraction_notes": string | null,"id": string,"keywords": NonNullable<Json>,"languages": (string)[] | null,"objective": string | null,"period_from": number | null,"period_to": number | null,"picoc": NonNullable<Json>,"review_id": string,"search_string": string | null,"title": string | null,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"extraction_notes"?: string | null,"id"?: string,"keywords"?: NonNullable<Json>,"languages"?: (string)[] | null,"objective"?: string | null,"period_from"?: number | null,"period_to"?: number | null,"picoc"?: NonNullable<Json>,"review_id": string,"search_string"?: string | null,"title"?: string | null,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"extraction_notes"?: string | null,"id"?: string,"keywords"?: NonNullable<Json>,"languages"?: (string)[] | null,"objective"?: string | null,"period_from"?: number | null,"period_to"?: number | null,"picoc"?: NonNullable<Json>,"review_id"?: string,"search_string"?: string | null,"title"?: string | null,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "protocols_review_id_fkey"
+      columns: ["review_id"]
+isOneToOne: true
+      referencedRelation: "reviews"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"review_members": {
+                  Row: {
+                    "created_at": string,"review_id": string,"reviewer_slot": number | null,"role": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"review_id": string,"reviewer_slot"?: number | null,"role": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"review_id"?: string,"reviewer_slot"?: number | null,"role"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "review_members_review_id_fkey"
+      columns: ["review_id"]
+isOneToOne: false
+      referencedRelation: "reviews"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"reviews": {
+                  Row: {
+                    "created_at": string,"created_by": string,"id": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by": string,"id"?: string,"name": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"id"?: string,"name"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"screening_records": {
+                  Row: {
+                    "abstract": string | null,"article_id": string | null,"authors": string | null,"citation_count": number | null,"citation_source": string | null,"citations_checked_at": string | null,"comments": string | null,"created_at": string,"criterion_code": string | null,"document_type": string | null,"doi": string | null,"id": string,"journal": string | null,"keywords": string | null,"review_id": string,"screened_at": string | null,"screened_by": string | null,"source_database": string | null,"source_file_id": string | null,"status": string,"title": string | null,"updated_at": string,"url": string | null,"year": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "abstract"?: string | null,"article_id"?: string | null,"authors"?: string | null,"citation_count"?: number | null,"citation_source"?: string | null,"citations_checked_at"?: string | null,"comments"?: string | null,"created_at"?: string,"criterion_code"?: string | null,"document_type"?: string | null,"doi"?: string | null,"id"?: string,"journal"?: string | null,"keywords"?: string | null,"review_id": string,"screened_at"?: string | null,"screened_by"?: string | null,"source_database"?: string | null,"source_file_id"?: string | null,"status"?: string,"title"?: string | null,"updated_at"?: string,"url"?: string | null,"year"?: number | null
+                  }
+                  Update: {
+                    "abstract"?: string | null,"article_id"?: string | null,"authors"?: string | null,"citation_count"?: number | null,"citation_source"?: string | null,"citations_checked_at"?: string | null,"comments"?: string | null,"created_at"?: string,"criterion_code"?: string | null,"document_type"?: string | null,"doi"?: string | null,"id"?: string,"journal"?: string | null,"keywords"?: string | null,"review_id"?: string,"screened_at"?: string | null,"screened_by"?: string | null,"source_database"?: string | null,"source_file_id"?: string | null,"status"?: string,"title"?: string | null,"updated_at"?: string,"url"?: string | null,"year"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "screening_records_article_id_fkey"
+      columns: ["article_id"]
+isOneToOne: false
+      referencedRelation: "articles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "screening_records_review_id_fkey"
+      columns: ["review_id"]
+isOneToOne: false
+      referencedRelation: "reviews"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "screening_records_source_file_id_fkey"
+      columns: ["source_file_id"]
+isOneToOne: false
+      referencedRelation: "protocol_database_files"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "add_review_member":
+{ Args: { "p_email": string,"p_review_id": string }; Returns: undefined
+                           },
+"can_view_qa_assessment":
+{ Args: { "p_article_id": string,"p_review_id": string,"p_slot": number }; Returns: boolean
+                           },
+"consume_edge_rate_limit":
+{ Args: { "p_endpoint": string,"p_ip": unknown,"p_limit": number,"p_subject_key": string,"p_user_id": string,"p_window_seconds": number }; Returns: boolean
+                           },
+"create_review":
+{ Args: { "p_name": string }; Returns: string
+                           },
+"is_review_member":
+{ Args: { "rid": string }; Returns: boolean
+                           },
+"is_review_owner":
+{ Args: { "rid": string }; Returns: boolean
+                           },
+"list_review_members":
+{ Args: { "p_review_id": string }; Returns: {
+              "email": string,"full_name": string,"reviewer_slot": number,"role": string,"user_id": string
+            }[]
+                           },
+"my_reviewer_slot":
+{ Args: { "rid": string }; Returns: number
+                           },
+"qa_consensus_status_of":
+{ Args: { "p_article_id": string,"p_final_answered": number }; Returns: string
+                           },
+"save_protocol_lists":
+{ Args: { "p_criteria": Json,"p_qa": Json,"p_questions": Json,"p_review_id": string }; Returns: undefined
+                           },
+"set_reviewer_slot":
+{ Args: { "p_review_id": string,"p_slot": number,"p_user_id": string }; Returns: undefined
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
 }
 
-type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
 
 type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
 
@@ -681,25 +353,21 @@ export type Tables<
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
       DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
       Row: infer R
     }
     ? R
     : never
-  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])
-    ? (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
-        Row: infer R
-      }
-      ? R
-      : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
     : never
+  : never
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
@@ -709,22 +377,20 @@ export type TablesInsert<
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Insert: infer I
     }
     ? I
     : never
   : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Insert: infer I
-      }
-      ? I
-      : never
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
     : never
+  : never
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
@@ -734,22 +400,20 @@ export type TablesUpdate<
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Update: infer U
     }
     ? U
     : never
   : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Update: infer U
-      }
-      ? U
-      : never
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
     : never
+  : never
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
@@ -759,14 +423,12 @@ export type Enums<
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
-> = DefaultSchemaEnumNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
-    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
-    : never
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
 
 export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
@@ -776,17 +438,21 @@ export type CompositeTypes<
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
-> = PublicCompositeTypeNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
-    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
-    : never
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
 
 export const Constants = {
-  public: {
-    Enums: {},
-  },
+  "graphql_public": {
+          Enums: {
+            
+          }
+        },"public": {
+          Enums: {
+            
+          }
+        }
 } as const

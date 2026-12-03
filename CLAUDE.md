@@ -25,6 +25,41 @@ npm run supabase:migrate:new
 
 ---
 
+## Domain Model
+
+Understanding this is critical before touching any data layer:
+
+### Core tables
+
+| Table | Purpose |
+|---|---|
+| `reviews` | A single scoping review project (the top-level scope for all data) |
+| `screening_records` | Raw records imported from databases (BibTeX/NBIB/RIS). Status: `unclassified → accepted / rejected / duplicate` |
+| `articles` | Full metadata for records **accepted** in screening. Created when a screening record is accepted via `linkRecordToArticle` |
+| `article_qa_assessments` | QA assessment answers per article per reviewer slot |
+| `protocols` | Protocol document (search string, eligibility criteria, etc.) |
+| `protocol_databases` | Individual databases searched (Scopus, PubMed, etc.) |
+| `protocol_database_files` | Files imported per database (BibTeX exports) with import stats |
+
+### Workflow
+
+```
+Import .bib/.nbib/.ris  →  screening_records (status=unclassified)
+                              ↓  user reviews in Screening page
+                         accepted → articles (full metadata, QA, analytics)
+                         rejected / duplicate → stay in screening_records only
+```
+
+**Never insert directly into `articles` from an import.** Imported records always go to `screening_records` first.
+
+### Key fields
+
+- `study_id` on `articles`: assigned manually during the review (most articles have none — this is normal)
+- `source_database` on both tables: the name of the protocol database (e.g. "ACM", "Scopus")
+- `review_id`: every row in every table is scoped to a review — always filter by it via `inActiveReview()`
+
+---
+
 ## Architecture
 
 ```

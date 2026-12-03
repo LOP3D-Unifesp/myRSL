@@ -114,7 +114,7 @@ describe("Screening page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save decision" }));
 
     await waitFor(() => expect(mocks.saveDecisionMock).toHaveBeenCalled());
-    expect(mocks.saveDecisionMock).toHaveBeenCalledWith("r3", { status: "duplicate", criterion_code: null, comments: "same as r1" });
+    expect(mocks.saveDecisionMock).toHaveBeenCalledWith("r3", { status: "duplicate", criterion_code: null, comments: "same as r1" }, "duplicate", null);
   });
 
   it("creates an article from an accepted record with the next study id", async () => {

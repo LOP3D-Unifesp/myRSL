@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { sanitizeArticleWriteInput, type ArticleWriteInput } from "@/lib/article-schemas";
 import { ARTICLE_EXPORT_HEADERS } from "@/lib/articles-export";
 import { deriveSourceDatabaseFromStudyId } from "@/lib/protocol";
-import { getActiveReviewId } from "@/lib/active-review";
+import { getActiveReviewId, requireActiveReviewId } from "@/lib/active-review";
 import { inActiveReview } from "@/lib/articles";
 
 type ExistingIdentifierRow = Pick<Database["public"]["Tables"]["articles"]["Row"], "doi" | "study_id">;
@@ -30,7 +30,7 @@ const IGNORED_IMPORT_FIELDS = new Set(["id", "user_id", "created_at", "updated_a
 
 type ImportInsertPayload = Omit<
   Database["public"]["Tables"]["articles"]["Insert"],
-  "id" | "user_id" | "created_at" | "updated_at" | "pdf_url"
+  "id" | "user_id" | "review_id" | "created_at" | "updated_at" | "pdf_url"
 >;
 
 export type ImportPreparedRow = {
@@ -401,7 +401,7 @@ export async function executeArticlesExcelImport(preview: ImportPreview, mode: I
     const { error } = await supabase.from("articles").insert({
       ...row.payload,
       user_id: user.id,
-      ...(getActiveReviewId() ? { review_id: getActiveReviewId() as string } : {}),
+      review_id: requireActiveReviewId(),
     });
     if (error) {
       failures.push({

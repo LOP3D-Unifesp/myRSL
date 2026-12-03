@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { getActiveReviewId } from "@/lib/active-review";
+import { getActiveReviewId, requireActiveReviewId } from "@/lib/active-review";
 import type { Database } from "@/integrations/supabase/types";
 import { sanitizeArticleWriteInput, type ArticleWriteInput } from "@/lib/article-schemas";
 import { buildArticlesWorkbookArrayBuffer, createArticlesExportFileName } from "@/lib/articles-export";
@@ -408,11 +408,10 @@ export async function createArticle(article: Partial<ArticleInsert>) {
   if (!user) throw new Error("Not authenticated");
 
   const sanitized: ArticleWriteInput = sanitizeArticleWriteInput(article);
-  const reviewId = getActiveReviewId();
   const payload: Database["public"]["Tables"]["articles"]["Insert"] = {
     ...sanitized,
     user_id: user.id,
-    ...(reviewId ? { review_id: reviewId } : {}),
+    review_id: requireActiveReviewId(),
   };
 
   const { data, error } = await supabase.from("articles").insert(payload).select().single();

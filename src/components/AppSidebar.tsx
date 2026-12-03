@@ -1,24 +1,41 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { LayoutDashboard, FileText, PlusCircle, BarChart3, ClipboardList, ListChecks, LogOut, Menu, X, RefreshCw } from "lucide-react";
+import { LayoutDashboard, FileText, PlusCircle, BarChart3, ClipboardList, ListChecks, LogOut, Menu, X, RefreshCw, Search } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import ReviewSwitcher from "@/components/ReviewSwitcher";
 
-const navItems = [
-  { to: "/", icon: LayoutDashboard, label: "Dashboard" },
-  { to: "/screening", icon: ListChecks, label: "Screening" },
-  { to: "/articles", icon: FileText, label: "Articles" },
-  { to: "/articles/new", icon: PlusCircle, label: "New Article" },
-  { to: "/protocol", icon: ClipboardList, label: "Protocol" },
-  { to: "/analytics", icon: BarChart3, label: "Analytics" },
-  { to: "/doi-sync/review", icon: RefreshCw, label: "DOI Review" },
+type NavItem = { to: string; icon: typeof LayoutDashboard; label: string; tab?: string; exact?: boolean };
+type NavGroup = { title?: string; items: NavItem[] };
+
+const navGroups: NavGroup[] = [
+  { items: [{ to: "/", icon: LayoutDashboard, label: "Dashboard", exact: true }] },
+  { title: "Planning", items: [{ to: "/protocol", icon: ClipboardList, label: "Protocol" }] },
+  {
+    title: "Conducting",
+    items: [
+      { to: "/protocol", tab: "databases", icon: Search, label: "Search & Import" },
+      { to: "/screening", icon: ListChecks, label: "Study Selection" },
+      { to: "/articles", icon: FileText, label: "Articles" },
+      { to: "/articles/new", icon: PlusCircle, label: "New Article", exact: true },
+      { to: "/doi-sync/review", icon: RefreshCw, label: "DOI Review" },
+    ],
+  },
+  { title: "Reporting", items: [{ to: "/analytics", icon: BarChart3, label: "Analytics" }] },
 ];
 
 const AppSidebar = () => {
   const { signOut } = useAuth();
   const location = useLocation();
+  const currentTab = new URLSearchParams(location.search).get("tab");
+
+  const isItemActive = ({ to, tab, exact }: NavItem) => {
+    const path = location.pathname;
+    if (to === "/protocol") return path === to && (tab ? currentTab === tab : currentTab !== "databases");
+    if (to === "/articles") return (path === to || path.startsWith(to + "/")) && path !== "/articles/new";
+    return exact ? path === to : path === to || path.startsWith(to + "/");
+  };
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
@@ -51,29 +68,35 @@ const AppSidebar = () => {
 
       <ReviewSwitcher />
 
-      <nav className="flex-1 space-y-1.5 px-2.5 py-3.5">
-        {navItems.map(({ to, icon: Icon, label }) => {
-          const isActive = to === "/"
-            ? location.pathname === "/"
-            : location.pathname === to || location.pathname.startsWith(to + "/");
+      <nav className="flex-1 space-y-4 overflow-y-auto px-2.5 py-3.5">
+        {navGroups.map((group, index) => (
+          <div key={group.title ?? index} className="space-y-1.5">
+            {group.title && (
+              <p className="px-3 text-xs font-semibold uppercase tracking-wider text-sidebar-foreground/50">{group.title}</p>
+            )}
+            {group.items.map((item) => {
+              const { to, tab, icon: Icon, label } = item;
+              const isActive = isItemActive(item);
 
-          return (
-            <NavLink
-              key={to}
-              to={to}
-              onClick={() => setMobileOpen(false)}
-              className={cn(
-                "group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-                isActive
-                  ? "bg-sidebar-accent/75 text-sidebar-foreground shadow-[inset_0_0_0_1px_hsl(var(--sidebar-border))] before:absolute before:bottom-2 before:left-0 before:top-2 before:w-1 before:rounded-r-full before:bg-sidebar-ring"
-                  : "text-sidebar-foreground/78 hover:bg-sidebar-accent/45 hover:text-sidebar-foreground"
-              )}
-            >
-              <Icon className={cn("h-[18px] w-[18px]", isActive ? "text-sidebar-ring" : "text-sidebar-foreground/72 group-hover:text-sidebar-foreground")} />
-              {label}
-            </NavLink>
-          );
-        })}
+              return (
+                <NavLink
+                  key={label}
+                  to={tab ? `${to}?tab=${tab}` : to}
+                  onClick={() => setMobileOpen(false)}
+                  className={cn(
+                    "group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+                    isActive
+                      ? "bg-sidebar-accent/75 text-sidebar-foreground shadow-[inset_0_0_0_1px_hsl(var(--sidebar-border))] before:absolute before:bottom-2 before:left-0 before:top-2 before:w-1 before:rounded-r-full before:bg-sidebar-ring"
+                      : "text-sidebar-foreground/78 hover:bg-sidebar-accent/45 hover:text-sidebar-foreground"
+                  )}
+                >
+                  <Icon className={cn("h-[18px] w-[18px]", isActive ? "text-sidebar-ring" : "text-sidebar-foreground/72 group-hover:text-sidebar-foreground")} />
+                  {label}
+                </NavLink>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
       <div className="border-t border-sidebar-border/70 px-2.5 py-3">

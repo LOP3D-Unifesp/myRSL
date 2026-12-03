@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -13,12 +14,25 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import DatabaseDialog from "@/components/protocol/DatabaseDialog";
+import { useProtocolDatabaseFiles } from "@/hooks/useProtocolDatabases";
 import type { ProtocolDatabase, ProtocolDatabaseWriteInput } from "@/lib/protocol";
 
 type Props = {
   databases: ProtocolDatabase[];
   onSave: (input: ProtocolDatabaseWriteInput, id?: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+};
+
+type FileBadgeProps = { databaseId: string; onClick: () => void };
+
+const FileBadge = ({ databaseId, onClick }: FileBadgeProps) => {
+  const { data: files = [] } = useProtocolDatabaseFiles(databaseId);
+  if (files.length === 0) return null;
+  return (
+    <Badge variant="secondary" className="cursor-pointer" onClick={onClick}>
+      {files.length} {files.length === 1 ? "file" : "files"}
+    </Badge>
+  );
 };
 
 const DatabasesTab = ({ databases, onSave, onDelete }: Props) => {
@@ -41,7 +55,7 @@ const DatabasesTab = ({ databases, onSave, onDelete }: Props) => {
       {databases.length === 0 ? (
         <div className="rounded-md border border-dashed px-4 py-10 text-center">
           <p className="font-medium">No databases yet</p>
-          <p className="mt-1 text-sm text-muted-foreground">Add Scopus, IEEE, ACM, PubMed... with the search string used in each.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Add Scopus, IEEE, ACM, PubMed… with the search string used in each.</p>
           <Button className="mt-4" onClick={() => openDialog(null)}><Plus className="mr-1 h-4 w-4" />Add database</Button>
         </div>
       ) : (
@@ -51,32 +65,47 @@ const DatabasesTab = ({ databases, onSave, onDelete }: Props) => {
               <TableHead>Database</TableHead>
               <TableHead>Search date</TableHead>
               <TableHead className="text-right">Results</TableHead>
+              <TableHead>Search field</TableHead>
               <TableHead>Search string</TableHead>
+              <TableHead>Imports</TableHead>
               <TableHead className="w-24" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {databases.map((database) => (
-              <TableRow key={database.id}>
-                <TableCell className="font-medium">
-                  {database.url ? <a href={database.url} target="_blank" rel="noreferrer" className="underline">{database.name}</a> : database.name}
-                </TableCell>
-                <TableCell>{database.searched_at ?? "-"}</TableCell>
-                <TableCell className="text-right">{database.results_count?.toLocaleString() ?? "-"}</TableCell>
-                <TableCell className="max-w-xs truncate font-mono text-xs text-muted-foreground" title={database.search_string ?? undefined}>
-                  {database.search_string || "-"}
-                </TableCell>
-                <TableCell>
-                  <div className="flex justify-end gap-1">
-                    <Button variant="ghost" size="icon" aria-label={`Edit ${database.name}`} onClick={() => openDialog(database)}>
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button variant="ghost" size="icon" aria-label={`Remove ${database.name}`} onClick={() => setRemoving(database)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
+                <TableRow key={database.id}>
+                  <TableCell className="font-medium">
+                    {database.url ? (
+                      <a href={database.url} target="_blank" rel="noreferrer" className="underline">
+                        {database.name}
+                      </a>
+                    ) : (
+                      database.name
+                    )}
+                  </TableCell>
+                  <TableCell>{database.searched_at ?? "-"}</TableCell>
+                  <TableCell className="text-right">{database.results_count?.toLocaleString() ?? "-"}</TableCell>
+                  <TableCell className="max-w-[120px] truncate text-xs text-muted-foreground" title={database.search_field ?? undefined}>
+                    {database.search_field || "-"}
+                    {database.language_filtered ? <span className="ml-1 text-[10px] text-muted-foreground/70">(lang)</span> : null}
+                  </TableCell>
+                  <TableCell className="max-w-xs truncate font-mono text-xs text-muted-foreground" title={database.search_string ?? undefined}>
+                    {database.search_string || "-"}
+                  </TableCell>
+                  <TableCell>
+                    <FileBadge databaseId={database.id} onClick={() => openDialog(database)} />
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex justify-end gap-1">
+                      <Button variant="ghost" size="icon" aria-label={`Edit ${database.name}`} onClick={() => openDialog(database)}>
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button variant="ghost" size="icon" aria-label={`Remove ${database.name}`} onClick={() => setRemoving(database)}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
             ))}
           </TableBody>
         </Table>
@@ -100,7 +129,9 @@ const DatabasesTab = ({ databases, onSave, onDelete }: Props) => {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { if (removing) void onDelete(removing.id); setRemoving(null); }}>Remove</AlertDialogAction>
+            <AlertDialogAction onClick={() => { if (removing) void onDelete(removing.id); setRemoving(null); }}>
+              Remove
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
