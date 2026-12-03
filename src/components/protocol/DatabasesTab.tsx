@@ -63,6 +63,8 @@ const DatabasesTab = ({ databases, sourceCounts, onSave, onDelete }: Props) => {
   const [editing, setEditing] = useState<ProtocolDatabase | null>(null);
   const [removing, setRemoving] = useState<ProtocolDatabase | null>(null);
 
+  const removingTotal = removing ? (sourceCounts?.get(removing.name)?.total ?? 0) : 0;
+
   const openDialog = (database: ProtocolDatabase | null) => {
     setEditing(database);
     setDialogOpen(true);
@@ -147,13 +149,20 @@ const DatabasesTab = ({ databases, sourceCounts, onSave, onDelete }: Props) => {
           <AlertDialogHeader>
             <AlertDialogTitle>Remove {removing?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              It will no longer be offered as an option. Articles keep their saved database name.
+              This removes the database settings (search string, dates) and its list of imported files.
+              {removingTotal > 0
+                ? ` The ${removingTotal} screening records from this database are kept, but they will no longer be linked to a file.`
+                : ""}
+              {" "}This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { if (removing) void onDelete(removing.id); setRemoving(null); }}>
-              Remove
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => { if (removing) void onDelete(removing.id); setRemoving(null); }}
+            >
+              Yes, remove database
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
