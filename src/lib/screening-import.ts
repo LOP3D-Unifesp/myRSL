@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { inActiveReview } from "@/lib/articles";
 import { requireActiveReviewId } from "@/lib/active-review";
+import { normalizeDoi } from "@/lib/doi";
 import { fetchScreeningRecords, type ScreeningStatus } from "@/lib/screening";
 
 type RecordInsert = Database["public"]["Tables"]["screening_records"]["Insert"];
@@ -38,17 +39,11 @@ const STATUS_ALIASES: Record<string, ScreeningStatus> = {
   unclassified: "unclassified",
 };
 
+export { normalizeDoi };
+
 const text = (value: unknown): string => (value == null ? "" : String(value).trim());
 const orNull = (value: unknown): string | null => text(value) || null;
 const squash = (value: string) => value.toLowerCase().replace(/\s+/g, " ").trim();
-
-export function normalizeDoi(value: unknown): string | null {
-  const cleaned = text(value)
-    .toLowerCase()
-    .replace(/^https?:\/\/(dx\.)?doi\.org\//, "")
-    .replace(/^doi:\s*/, "");
-  return cleaned || null;
-}
 
 export function normalizeSource(value: unknown): string | null {
   const raw = text(value);

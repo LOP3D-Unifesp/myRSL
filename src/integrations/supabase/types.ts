@@ -1,9 +1,27 @@
-﻿
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
   
-  "public": {
+  "graphql_public": {
+          Tables: {
+            [_ in never]: never
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "graphql":
+{ Args: { "extensions"?: Json,"operationName"?: string,"query"?: string,"variables"?: Json }; Returns: Json
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        },"public": {
           Tables: {
             "article_qa_assessments": {
                   Row: {
@@ -241,14 +259,14 @@ isOneToOne: false
                   ]
                 },"screening_records": {
                   Row: {
-                    "abstract": string | null,"article_id": string | null,"authors": string | null,"comments": string | null,"created_at": string,"criterion_code": string | null,"document_type": string | null,"doi": string | null,"id": string,"journal": string | null,"keywords": string | null,"review_id": string,"screened_at": string | null,"screened_by": string | null,"source_database": string | null,"source_file_id": string | null,"status": string,"title": string | null,"updated_at": string,"url": string | null,"year": number | null
+                    "abstract": string | null,"article_id": string | null,"authors": string | null,"citation_count": number | null,"citation_source": string | null,"citations_checked_at": string | null,"comments": string | null,"created_at": string,"criterion_code": string | null,"document_type": string | null,"doi": string | null,"id": string,"journal": string | null,"keywords": string | null,"review_id": string,"screened_at": string | null,"screened_by": string | null,"source_database": string | null,"source_file_id": string | null,"status": string,"title": string | null,"updated_at": string,"url": string | null,"year": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "abstract"?: string | null,"article_id"?: string | null,"authors"?: string | null,"comments"?: string | null,"created_at"?: string,"criterion_code"?: string | null,"document_type"?: string | null,"doi"?: string | null,"id"?: string,"journal"?: string | null,"keywords"?: string | null,"review_id": string,"screened_at"?: string | null,"screened_by"?: string | null,"source_database"?: string | null,"source_file_id"?: string | null,"status"?: string,"title"?: string | null,"updated_at"?: string,"url"?: string | null,"year"?: number | null
+                    "abstract"?: string | null,"article_id"?: string | null,"authors"?: string | null,"citation_count"?: number | null,"citation_source"?: string | null,"citations_checked_at"?: string | null,"comments"?: string | null,"created_at"?: string,"criterion_code"?: string | null,"document_type"?: string | null,"doi"?: string | null,"id"?: string,"journal"?: string | null,"keywords"?: string | null,"review_id": string,"screened_at"?: string | null,"screened_by"?: string | null,"source_database"?: string | null,"source_file_id"?: string | null,"status"?: string,"title"?: string | null,"updated_at"?: string,"url"?: string | null,"year"?: number | null
                   }
                   Update: {
-                    "abstract"?: string | null,"article_id"?: string | null,"authors"?: string | null,"comments"?: string | null,"created_at"?: string,"criterion_code"?: string | null,"document_type"?: string | null,"doi"?: string | null,"id"?: string,"journal"?: string | null,"keywords"?: string | null,"review_id"?: string,"screened_at"?: string | null,"screened_by"?: string | null,"source_database"?: string | null,"source_file_id"?: string | null,"status"?: string,"title"?: string | null,"updated_at"?: string,"url"?: string | null,"year"?: number | null
+                    "abstract"?: string | null,"article_id"?: string | null,"authors"?: string | null,"citation_count"?: number | null,"citation_source"?: string | null,"citations_checked_at"?: string | null,"comments"?: string | null,"created_at"?: string,"criterion_code"?: string | null,"document_type"?: string | null,"doi"?: string | null,"id"?: string,"journal"?: string | null,"keywords"?: string | null,"review_id"?: string,"screened_at"?: string | null,"screened_by"?: string | null,"source_database"?: string | null,"source_file_id"?: string | null,"status"?: string,"title"?: string | null,"updated_at"?: string,"url"?: string | null,"year"?: number | null
                   }
                   Relationships: [
                     {
@@ -428,7 +446,11 @@ export type CompositeTypes<
   : never
 
 export const Constants = {
-  "public": {
+  "graphql_public": {
+          Enums: {
+            
+          }
+        },"public": {
           Enums: {
             
           }

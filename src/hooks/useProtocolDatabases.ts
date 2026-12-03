@@ -5,6 +5,7 @@ import {
   fetchProtocolDatabaseFiles,
   deleteProtocolDatabaseFile,
 } from "@/lib/protocol";
+import { enrichScreeningRecords } from "@/lib/screening";
 import { importProtocolFile, type ImportResult } from "@/lib/import-protocol-file";
 import { useAuthUserId } from "@/contexts/auth-user-id";
 
@@ -35,6 +36,10 @@ export function useImportProtocolFile(databaseId: string, databaseName: string) 
       void qc.invalidateQueries({ queryKey: protocolKeys.databaseFiles(userId, databaseId) });
       void qc.invalidateQueries({ queryKey: protocolKeys.databases(userId) });
       void qc.invalidateQueries({ queryKey: screeningKeys.records(userId) });
+      // Best effort: fill citation counts from OpenAlex without blocking the import feedback.
+      void enrichScreeningRecords()
+        .then(() => qc.invalidateQueries({ queryKey: screeningKeys.records(userId) }))
+        .catch(() => undefined);
     },
   });
 }

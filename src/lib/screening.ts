@@ -1,6 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { inActiveReview } from "@/lib/articles";
+import { normalizeDoi } from "@/lib/doi";
+import { fetchOpenAlexWorks } from "@/lib/openalex";
 
 export type ScreeningRecord = Database["public"]["Tables"]["screening_records"]["Row"];
 
@@ -59,6 +61,43 @@ export async function saveScreeningDecision(
     .single();
   if (error) throw error;
   return data;
+}
+
+export type CitationEnrichmentResult = { checked: number; updated: number };
+
+// Fills citation_count (and a missing abstract) from OpenAlex for records that have a DOI.
+// Counts that came from the imported file are never overwritten; records already looked up are skipped.
+export async function enrichScreeningRecords(): Promise<CitationEnrichmentResult> {
+  const { data, error } = await inActiveReview(
+    supabase.from("screening_records").select("id, doi, abstract").not("doi", "is", null).is("citation_count", null).is("citations_checked_at", null),
+  );
+  if (error) throw error;
+  const candidates = (data ?? []).filter((row) => row.doi);
+  if (candidates.length === 0) return { checked: 0, updated: 0 };
+
+  const works = await fetchOpenAlexWorks(candidates.map((row) => normalizeDoi(row.doi) as string));
+  const checkedAt = new Date().toISOString();
+  let updated = 0;
+
+  const CONCURRENCY = 10;
+  for (let i = 0; i < candidates.length; i += CONCURRENCY) {
+    await Promise.all(
+      candidates.slice(i, i + CONCURRENCY).map(async (row) => {
+        const work = works.get(normalizeDoi(row.doi) as string);
+        const payload: Record<string, unknown> = { citations_checked_at: checkedAt };
+        if (work) {
+          payload.citation_count = work.citation_count;
+          payload.citation_source = "openalex";
+          if (!row.abstract && work.abstract) payload.abstract = work.abstract;
+          updated += 1;
+        }
+        const { error: updateError } = await supabase.from("screening_records").update(payload).eq("id", row.id);
+        if (updateError) throw updateError;
+      }),
+    );
+  }
+
+  return { checked: candidates.length, updated };
 }
 
 export async function linkRecordToArticle(recordId: string, articleId: string): Promise<void> {
