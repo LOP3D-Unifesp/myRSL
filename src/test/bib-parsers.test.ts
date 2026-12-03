@@ -71,3 +71,52 @@ describe("detectAndParse", () => {
     expect(detectAndParse("TY  - JOUR\nTI  - T\nER  - \n", "x.txt")).toHaveLength(1);
   });
 });
+
+describe("PubMed export (Save > Format: PubMed)", () => {
+  const SAMPLE = `PMID- 31234567
+OWN - NLM
+STAT- MEDLINE
+DP  - 2021 Mar 4
+TI  - Myoelectric control of a pediatric prosthesis: a randomized
+      trial in children with congenital limb deficiency.
+PG  - 123-30
+AB  - BACKGROUND: Children need adaptable devices. METHODS: We enrolled 20
+      participants. RESULTS: Function improved.
+FAU - Doe, Jane
+AU  - Doe J
+FAU - Roe, Richard
+AU  - Roe R
+AID - S0000-0000(21)00001-1 [pii]
+AID - 10.1000/PedProsthesis.2021 [doi]
+PT  - Journal Article
+PT  - Randomized Controlled Trial
+TA  - J Prosthet Res
+JT  - Journal of Prosthetics Research
+OT  - myoelectric
+OT  - pediatric
+
+PMID- 31234568
+DP  - 2019
+TI  - Second record
+AB  - Short abstract.
+AU  - Poe E
+`;
+
+  it("parses real MEDLINE records", () => {
+    const records = detectAndParse(SAMPLE, "pubmed-childORchil-set.nbib");
+    expect(records).toHaveLength(2);
+    expect(records[0].title).toBe("Myoelectric control of a pediatric prosthesis: a randomized trial in children with congenital limb deficiency.");
+    expect(records[0].doi).toBe("10.1000/PedProsthesis.2021");
+    expect(records[0].year).toBe(2021);
+    expect(records[0].publication_place).toBe("Journal of Prosthetics Research");
+    expect(records[0].first_author).toBe("Doe, Jane");
+    expect(records[0].keywords).toBe("myoelectric, pediatric");
+    expect(records[0].abstract).toContain("RESULTS: Function improved.");
+    expect(records[1].title).toBe("Second record");
+  });
+
+  it("finds nothing in the text summary or CSV exports", () => {
+    expect(detectAndParse("1: Doe J. Some title. J Res. 2021.\nPMID: 123\n", "summary-text.txt")).toHaveLength(0);
+    expect(detectAndParse("PMID,Title,Authors\n123,Some title,Doe J\n", "csv-set.csv")).toHaveLength(0);
+  });
+});

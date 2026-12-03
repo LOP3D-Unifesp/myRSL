@@ -205,11 +205,14 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".bib,.nbib,.ris,.csv"
+                    accept=".bib,.nbib,.ris"
                     className="hidden"
                     onChange={handleFileChange}
                   />
                 </div>
+                <p className="text-sm text-muted-foreground">
+                  PubMed: Save &gt; Format <span className="font-medium">PubMed</span> (.nbib). Scopus, IEEE and ACM: BibTeX or RIS with abstracts.
+                </p>
 
                 {loadingFiles ? (
                   <p className="text-sm text-muted-foreground">Loading…</p>

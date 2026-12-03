@@ -40,6 +40,11 @@ export async function importProtocolFile(
   // 1. Parse
   const content = await file.text();
   const parsed = detectAndParse(content, file.name);
+  if (parsed.length === 0) {
+    throw new Error(
+      "No records found in this file. Use BibTeX, RIS or NBIB (on PubMed choose Save > Format: PubMed). Text summaries and CSV are not supported.",
+    );
+  }
 
   // 2. Fetch existing screening records' doi + title + source_database for dedup
   const { data: existing, error: existingError } = await inActiveReview(
