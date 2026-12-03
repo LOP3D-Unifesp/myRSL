@@ -227,7 +227,7 @@ const Protocol = () => {
     }
   };
 
-  const totalResults = databases.reduce((sum, database) => sum + (database.results_count ?? 0), 0);
+  const totalResults = screeningRecords.length;
 
   return (
     <div className="space-y-6">

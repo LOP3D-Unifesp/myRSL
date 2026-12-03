@@ -28,7 +28,6 @@ type Props = {
 const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit }: Props) => {
   const [name, setName] = useState("");
   const [searchedAt, setSearchedAt] = useState("");
-  const [results, setResults] = useState("");
   const [searchString, setSearchString] = useState("");
   const [url, setUrl] = useState("");
   const [searchField, setSearchField] = useState("");
@@ -48,7 +47,6 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
     if (!open) { setLastImportByType(null); setSessionImports([]); return; }
     setName(database?.name ?? "");
     setSearchedAt(database?.searched_at ?? "");
-    setResults(database?.results_count != null ? String(database.results_count) : "");
     setSearchString(database?.search_string ?? "");
     setUrl(database?.url ?? "");
     setSearchField(database?.search_field ?? "");
@@ -72,7 +70,6 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
           search_string: searchString.trim() || null,
           url: url.trim() || null,
           searched_at: searchedAt || null,
-          results_count: results.trim() ? Number(results) : null,
           search_field: searchField.trim() || null,
           language_filtered: languageFiltered,
           search_notes: searchNotes.trim() || null,
@@ -91,7 +88,6 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
     e.target.value = "";
     try {
       const result = await importMutation.mutateAsync(file);
-      setResults((current) => String(Math.max(Number(current) || 0, result.total)));
       if (!searchedAt) setSearchedAt(new Date(file.lastModified).toISOString().split("T")[0]);
       setLastImportByType(result.by_type);
       setSessionImports((prev) => [...prev, { id: result.file_id, storagePath: result.storage_path }]);
@@ -116,8 +112,7 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
 
   const handleDelete = async (id: string, storagePath: string, deleteRecords: boolean) => {
     try {
-      const newResults = await deleteMutation.mutateAsync({ id, storagePath, deleteRecords });
-      setResults(newResults != null ? String(newResults) : "");
+      await deleteMutation.mutateAsync({ id, storagePath, deleteRecords });
       toast.success(deleteRecords ? "File and unclassified records removed" : "File removed");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Delete failed");
@@ -134,7 +129,7 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
 
         <div className="space-y-4">
           {/* Basic info */}
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="db-name">Database</Label>
               <Input id="db-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Scopus" />
@@ -142,10 +137,6 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
             <div className="space-y-2">
               <Label htmlFor="db-date">Search date</Label>
               <Input id="db-date" type="date" value={searchedAt} onChange={(e) => setSearchedAt(e.target.value)} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="db-results">Results</Label>
-              <Input id="db-results" type="number" min={0} value={results} onChange={(e) => setResults(e.target.value)} />
             </div>
           </div>
 

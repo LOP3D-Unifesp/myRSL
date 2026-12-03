@@ -192,15 +192,11 @@ export async function downloadProtocolDatabaseFile(storagePath: string, fileName
   URL.revokeObjectURL(url);
 }
 
-// Removes an imported file. "Results" follows the files, so it is recomputed from the files that
-// remain (the largest one, or empty when none is left). Returns the new Results value.
 export async function deleteProtocolDatabaseFile(
   id: string,
   storagePath: string,
   deleteRecords = false,
-): Promise<number | null> {
-  const { data: fileRow } = await supabase.from("protocol_database_files").select("database_id").eq("id", id).maybeSingle();
-
+): Promise<void> {
   const { error: storageError } = await supabase.storage.from("protocol-files").remove([storagePath]);
   if (storageError) throw storageError;
   if (deleteRecords) {
@@ -214,18 +210,6 @@ export async function deleteProtocolDatabaseFile(
   }
   const { error } = await supabase.from("protocol_database_files").delete().eq("id", id);
   if (error) throw error;
-
-  if (!fileRow?.database_id) return null;
-  const { data: remaining, error: remainingError } = await supabase
-    .from("protocol_database_files")
-    .select("records_total")
-    .eq("database_id", fileRow.database_id);
-  if (remainingError) throw remainingError;
-  const totals = (remaining ?? []).map((row) => row.records_total).filter((value): value is number => value != null);
-  const results = totals.length > 0 ? Math.max(...totals) : null;
-  const { error: updateError } = await supabase.from("protocol_databases").update({ results_count: results }).eq("id", fileRow.database_id);
-  if (updateError) throw updateError;
-  return results;
 }
 
 const SOURCE_DATABASE_PREFIXES: Record<string, string> = {

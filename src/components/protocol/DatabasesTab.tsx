@@ -32,7 +32,7 @@ const STATUS_PARTS: Array<{ key: "unclassified" | "accepted" | "rejected" | "dup
   { key: "duplicate", label: "duplicate" },
 ];
 
-const RecordsCell = ({ counts, found }: { counts?: SourceCounts; found: number | null }) => {
+const RecordsCell = ({ counts }: { counts?: SourceCounts }) => {
   const summary = counts
     ? STATUS_PARTS.filter((part) => counts[part.key] > 0).map((part) => `${counts[part.key]} ${part.label}`).join(" · ")
     : "";
@@ -40,7 +40,6 @@ const RecordsCell = ({ counts, found }: { counts?: SourceCounts; found: number |
     <div className="space-y-0.5">
       <p className="text-base">
         <span className="font-semibold">{(counts?.total ?? 0).toLocaleString()}</span>
-        {found != null ? <span className="text-muted-foreground"> of {found.toLocaleString()} found</span> : null}
       </p>
       {summary ? <p className="text-sm text-muted-foreground">{summary}</p> : null}
     </div>
@@ -108,7 +107,7 @@ const DatabasesTab = ({ databases, sourceCounts, onSave, onDelete }: Props) => {
                   <FileCount databaseId={database.id} onClick={() => openDialog(database)} />
                 </TableCell>
                 <TableCell className="align-top">
-                  <RecordsCell counts={sourceCounts?.get(database.name)} found={database.results_count} />
+                  <RecordsCell counts={sourceCounts?.get(database.name)} />
                 </TableCell>
                 <TableCell className="max-w-0 align-top">
                   <p className="truncate text-sm text-muted-foreground">

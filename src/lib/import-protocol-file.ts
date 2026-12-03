@@ -141,14 +141,6 @@ export async function importProtocolFile(
     .single();
   if (recordError) throw recordError;
 
-  // "Results" is what the database search returned; a file with more records proves it was higher.
-  const { error: resultsError } = await supabase
-    .from("protocol_databases")
-    .update({ results_count: parsed.length })
-    .eq("id", databaseId)
-    .or(`results_count.is.null,results_count.lt.${parsed.length}`);
-  if (resultsError) throw resultsError;
-
   // 6. Bulk insert screening records with source_file_id (in batches of 200)
   const BATCH = 200;
   for (let i = 0; i < toInsert.length; i += BATCH) {
