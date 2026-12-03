@@ -1,22 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, ExternalLink, FilePlus2, ListChecks, Loader2, Quote, Search, SlidersHorizontal, Upload } from "lucide-react";
+import { Copy, ListChecks, Loader2, Quote, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import ListPagination from "@/components/layout/ListPagination";
+import { FILTER_SELECT_CLASS, FilterChip, FilterChipRow, ListToolbar } from "@/components/layout/ListToolbar";
 import PageHeader from "@/components/layout/PageHeader";
+import PageState from "@/components/layout/PageState";
 import BulkActionBar from "@/components/screening/BulkActionBar";
 import DecisionDialog from "@/components/screening/DecisionDialog";
 import DuplicatesDialog from "@/components/screening/DuplicatesDialog";
 import ImportDialog from "@/components/screening/ImportDialog";
+import ScreeningRecordCard from "@/components/screening/ScreeningRecordCard";
 import { useAuthUserId } from "@/contexts/auth-user-id";
 import { articleKeys, protocolKeys, screeningKeys } from "@/lib/article-query-keys";
 import { createArticle, fetchArticleSummaries } from "@/lib/articles";
@@ -41,13 +39,6 @@ import type { ParsifalImportResult } from "@/lib/screening-import";
 
 const PAGE_SIZE = 25;
 
-
-const STATUS_VARIANT: Record<ScreeningStatus, "default" | "secondary" | "outline" | "destructive"> = {
-  accepted: "default",
-  rejected: "destructive",
-  duplicate: "secondary",
-  unclassified: "outline",
-};
 
 type ArticleFilter = "all" | "linked" | "unlinked";
 type ScreeningSort = "title_asc" | "year_desc" | "year_asc" | "database" | "decided_desc" | "citations_desc";
@@ -77,7 +68,7 @@ const Screening = () => {
   const [sort, setSort] = useState<ScreeningSort>(parseSort(searchParams.get("sort")));
   const [page, setPage] = useState(Math.max(1, Number(searchParams.get("page")) || 1));
   const [showAdvanced, setShowAdvanced] = useState(
-    ["database", "year_from", "year_to", "criterion", "article"].some((key) => searchParams.has(key)),
+    ["year_from", "year_to", "criterion", "article"].some((key) => searchParams.has(key)),
   );
   const [decidingId, setDecidingId] = useState<string | null>(null);
   const [fetchingCitations, setFetchingCitations] = useState(false);
@@ -154,8 +145,7 @@ const Screening = () => {
   const duplicateGroups = useMemo(() => (duplicatesOpen ? findDuplicateGroups(records) : []), [duplicatesOpen, records]);
 
   const advancedFiltersCount =
-    (source !== "all" ? 1 : 0)
-    + (yearFrom !== "all" ? 1 : 0)
+    (yearFrom !== "all" ? 1 : 0)
     + (yearTo !== "all" ? 1 : 0)
     + (criterionFilter !== "all" ? 1 : 0)
     + (articleFilter !== "all" ? 1 : 0);
@@ -320,14 +310,19 @@ const Screening = () => {
     }
   };
 
+  const statusChips: Array<{ key: ScreeningStatus | "all"; label: string; count: number }> = [
+    { key: "all", label: "All", count: records.length },
+    ...SCREENING_STATUSES.map((item) => ({ key: item, label: SCREENING_STATUS_LABELS[item], count: counts[item] })),
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="page-container">
       <PageHeader
         title="Screening"
         subtitle="Records identified in the searches and the decision taken on each one."
         titleIcon={<ListChecks className="h-6 w-6" />}
         actions={(
-          <div className="flex gap-2">
+          <>
             <Button variant="outline" onClick={() => setDuplicatesOpen(true)} disabled={records.length === 0}>
               <Copy className="mr-2 h-4 w-4" />Find duplicates
             </Button>
@@ -335,255 +330,168 @@ const Screening = () => {
               {fetchingCitations ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Quote className="mr-2 h-4 w-4" />}Fetch citations
             </Button>
             <Button onClick={() => setImportOpen(true)}><Upload className="mr-2 h-4 w-4" />Import from Parsifal</Button>
-          </div>
+          </>
         )}
       />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <button
-          type="button"
-          onClick={() => { setStatus("all"); setPage(1); }}
-          className={`rounded-lg border px-4 py-3 text-left ${status === "all" ? "bg-muted/60" : "bg-muted/25"}`}
-        >
-          <p className="text-xs text-muted-foreground">All records</p>
-          <p className="text-2xl font-semibold">{records.length}</p>
-        </button>
-        {SCREENING_STATUSES.map((item) => (
-          <button
-            key={item}
-            type="button"
-            onClick={() => { setStatus(item); setPage(1); }}
-            className={`rounded-lg border px-4 py-3 text-left ${status === item ? "bg-muted/60" : "bg-muted/25"}`}
-          >
-            <p className="text-xs text-muted-foreground">{SCREENING_STATUS_LABELS[item]}</p>
-            <p className="text-2xl font-semibold">{counts[item]}</p>
-          </button>
-        ))}
-      </div>
+      <ListToolbar
+        search={search}
+        onSearchChange={(value) => { setSearch(value); setPage(1); }}
+        searchPlaceholder="Search title, authors, journal, DOI, or comments..."
+        searchLabel="Search records"
+        sort={(
+          <Select value={sort} onValueChange={(value) => { setSort(parseSort(value)); setPage(1); }}>
+            <SelectTrigger aria-label="Sort" className={FILTER_SELECT_CLASS}><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="title_asc">Sort: Title (A-Z)</SelectItem>
+              <SelectItem value="year_desc">Sort: Year (Newest)</SelectItem>
+              <SelectItem value="year_asc">Sort: Year (Oldest)</SelectItem>
+              <SelectItem value="citations_desc">Sort: Most cited</SelectItem>
+              <SelectItem value="database">Sort: Database</SelectItem>
+              <SelectItem value="decided_desc">Sort: Recently decided</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
+        filtersOpen={showAdvanced}
+        onFiltersOpenChange={setShowAdvanced}
+        activeFilterCount={advancedFiltersCount}
+        onClear={clearFilters}
+        quickFilters={(
+          <>
+            <FilterChipRow label="Status">
+              {statusChips.map((chip) => (
+                <FilterChip key={chip.key} active={status === chip.key} onClick={() => { setStatus(chip.key); setPage(1); }}>
+                  {chip.label} ({chip.count})
+                </FilterChip>
+              ))}
+            </FilterChipRow>
+            {sources.length > 1 ? (
+              <FilterChipRow label="Database">
+                <FilterChip active={source === "all"} onClick={() => { setSource("all"); setPage(1); }}>
+                  All ({records.length})
+                </FilterChip>
+                {sources.map((name) => (
+                  <FilterChip key={name} active={source === name} onClick={() => { setSource(name); setPage(1); }}>
+                    {name} ({sourceCounts.get(name)?.total ?? 0})
+                  </FilterChip>
+                ))}
+              </FilterChipRow>
+            ) : null}
+          </>
+        )}
+        advancedFilters={(
+          <>
+            <Select
+              value={yearFrom}
+              onValueChange={(value) => {
+                setYearFrom(value);
+                if (yearTo !== "all" && value !== "all" && Number(value) > Number(yearTo)) setYearTo(value);
+                setPage(1);
+              }}
+            >
+              <SelectTrigger aria-label="Year from" className={FILTER_SELECT_CLASS}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Year From</SelectItem>
+                {years.map((year) => <SelectItem key={`from-${year}`} value={String(year)}>From {year}</SelectItem>)}
+              </SelectContent>
+            </Select>
 
-      {sources.length > 1 ? (
-        <Tabs value={source} onValueChange={(value) => { setSource(value); setPage(1); }}>
-          <TabsList className="h-auto flex-wrap justify-start">
-            <TabsTrigger value="all">All sources ({records.length})</TabsTrigger>
-            {sources.map((name) => (
-              <TabsTrigger key={name} value={name}>{name} ({sourceCounts.get(name)?.total ?? 0})</TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      ) : null}
+            <Select
+              value={yearTo}
+              onValueChange={(value) => {
+                setYearTo(value);
+                if (yearFrom !== "all" && value !== "all" && Number(value) < Number(yearFrom)) setYearFrom(value);
+                setPage(1);
+              }}
+            >
+              <SelectTrigger aria-label="Year to" className={FILTER_SELECT_CLASS}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Year To</SelectItem>
+                {years.map((year) => <SelectItem key={`to-${year}`} value={String(year)}>To {year}</SelectItem>)}
+              </SelectContent>
+            </Select>
 
-      <Card>
-        <CardContent className="space-y-4 pt-6">
-          <Collapsible open={showAdvanced} onOpenChange={setShowAdvanced} className="space-y-3">
-            <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px_auto]">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  className="pl-10"
-                  placeholder="Search title, authors, journal, DOI, or comments..."
-                  aria-label="Search records"
-                  value={search}
-                  onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                />
-              </div>
-              <Select value={sort} onValueChange={(value) => { setSort(parseSort(value)); setPage(1); }}>
-                <SelectTrigger aria-label="Sort"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="title_asc">Sort: Title (A-Z)</SelectItem>
-                  <SelectItem value="year_desc">Sort: Year (Newest)</SelectItem>
-                  <SelectItem value="year_asc">Sort: Year (Oldest)</SelectItem>
-                  <SelectItem value="database">Sort: Database</SelectItem>
-                  <SelectItem value="citations_desc">Sort: Most cited</SelectItem>
-                  <SelectItem value="decided_desc">Sort: Recently decided</SelectItem>
-                </SelectContent>
-              </Select>
-              <CollapsibleTrigger asChild>
-                <Button variant="outline" aria-label="Toggle advanced filters">
-                  <SlidersHorizontal className="mr-2 h-4 w-4" />Filters
-                  {advancedFiltersCount > 0 ? <Badge variant="secondary" className="ml-2 text-[11px]">{advancedFiltersCount}</Badge> : null}
-                </Button>
-              </CollapsibleTrigger>
-            </div>
-
-            <CollapsibleContent>
-              <div className="rounded-lg border border-border/60 bg-background/60 p-3">
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                  <Select value={source} onValueChange={(value) => { setSource(value); setPage(1); }}>
-                    <SelectTrigger aria-label="Database"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All databases</SelectItem>
-                      {sources.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-
-                  <Select
-                    value={yearFrom}
-                    onValueChange={(value) => {
-                      setYearFrom(value);
-                      if (yearTo !== "all" && value !== "all" && Number(value) > Number(yearTo)) setYearTo(value);
-                      setPage(1);
-                    }}
-                  >
-                    <SelectTrigger aria-label="Year from"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Year from: Any</SelectItem>
-                      {years.map((year) => <SelectItem key={`from-${year}`} value={String(year)}>From {year}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-
-                  <Select
-                    value={yearTo}
-                    onValueChange={(value) => {
-                      setYearTo(value);
-                      if (yearFrom !== "all" && value !== "all" && Number(value) < Number(yearFrom)) setYearFrom(value);
-                      setPage(1);
-                    }}
-                  >
-                    <SelectTrigger aria-label="Year to"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Year to: Any</SelectItem>
-                      {years.map((year) => <SelectItem key={`to-${year}`} value={String(year)}>To {year}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-
-                  <Select value={criterionFilter} onValueChange={(value) => { setCriterionFilter(value); setPage(1); }}>
-                    <SelectTrigger aria-label="Criterion"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All criteria</SelectItem>
-                      <SelectItem value="none">No criterion</SelectItem>
-                      {criterionCodes.map((code) => {
-                        const text = criteria.find((item) => item.code === code)?.text;
-                        return <SelectItem key={code} value={code}>{text ? `${code} - ${text.slice(0, 40)}` : code}</SelectItem>;
-                      })}
-                    </SelectContent>
-                  </Select>
-
-                  <Select value={articleFilter} onValueChange={(value) => { setArticleFilter(parseArticleFilter(value)); setPage(1); }}>
-                    <SelectTrigger aria-label="Article"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Article: Any</SelectItem>
-                      <SelectItem value="linked">With article</SelectItem>
-                      <SelectItem value="unlinked">Without article</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="mt-3 flex justify-end">
-                  <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground" onClick={clearFilters}>
-                    Clear filters
-                  </Button>
-                </div>
-              </div>
-            </CollapsibleContent>
-          </Collapsible>
-
-          {records.length > 0 ? (
-            <p className="text-sm text-muted-foreground">{filtered.length} of {records.length} records</p>
-          ) : null}
-
-          <BulkActionBar
-            selectedCount={selected.size}
-            filteredCount={filtered.length}
-            allFilteredSelected={allFilteredSelected}
-            criteria={criteria}
-            busy={bulkBusy}
-            getImpact={getBulkImpact}
-            onSelectAllFiltered={() => setSelected(new Set(filtered.map((record) => record.id)))}
-            onClear={() => setSelected(new Set())}
-            onApply={handleBulkApply}
-          />
-
-          {records.length === 0 && !isLoading ? (
-            <div className="rounded-md border border-dashed px-4 py-10 text-center">
-              <p className="font-medium">No records yet</p>
-              <p className="mt-1 text-sm text-muted-foreground">Import the articles export from Parsifal to bring in your screening.</p>
-            </div>
-          ) : filtered.length === 0 && !isLoading ? (
-            <div className="rounded-md border border-dashed px-4 py-10 text-center">
-              <p className="font-medium">No records match these filters</p>
-              <Button variant="link" onClick={clearFilters}>Clear filters</Button>
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-10">
-                    <Checkbox
-                      aria-label="Select all on this page"
-                      checked={pageRows.length > 0 && pageRows.every((record) => selected.has(record.id))}
-                      onCheckedChange={(checked) => togglePage(checked === true)}
-                    />
-                  </TableHead>
-                  <TableHead>Title</TableHead>
-                  <TableHead>Database</TableHead>
-                  <TableHead>Year</TableHead>
-                  <TableHead>Cited</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Criterion</TableHead>
-                  <TableHead className="w-40" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {pageRows.map((record) => {
-                  const recordStatus = isScreeningStatus(record.status) ? record.status : "unclassified";
-                  return (
-                    <TableRow key={record.id} data-state={selected.has(record.id) ? "selected" : undefined}>
-                      <TableCell>
-                        <Checkbox
-                          aria-label={`Select ${record.title ?? "record"}`}
-                          checked={selected.has(record.id)}
-                          onCheckedChange={(checked) => toggleRow(record.id, checked === true)}
-                        />
-                      </TableCell>
-                      <TableCell className="max-w-md">
-                        <button type="button" className="line-clamp-2 text-left font-medium hover:underline" onClick={() => setDecidingId(record.id)}>
-                          {record.title ?? "(no title)"}
-                        </button>
-                        <p className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
-                          <span className="truncate">{record.authors ?? ""}</span>
-                          {record.url ? (
-                            <a href={record.url} target="_blank" rel="noreferrer" aria-label="Open record" className="shrink-0">
-                              <ExternalLink className="h-3 w-3" />
-                            </a>
-                          ) : null}
-                        </p>
-                      </TableCell>
-                      <TableCell>{record.source_database ?? "-"}</TableCell>
-                      <TableCell>{record.year ?? "-"}</TableCell>
-                      <TableCell>{record.citation_count ?? "-"}</TableCell>
-                      <TableCell><Badge variant={STATUS_VARIANT[recordStatus]}>{SCREENING_STATUS_LABELS[recordStatus]}</Badge></TableCell>
-                      <TableCell>{record.criterion_code ?? "-"}</TableCell>
-                      <TableCell>
-                        <div className="flex justify-end gap-1">
-                          <Button size="sm" variant="outline" onClick={() => setDecidingId(record.id)}>Decide</Button>
-                          {record.article_id ? (
-                            <Button size="sm" variant="ghost" asChild>
-                              <Link to={`/articles/${record.article_id}`}>Article</Link>
-                            </Button>
-                          ) : recordStatus === "accepted" ? (
-                            <Button size="sm" variant="ghost" onClick={() => handleCreateArticle(record)} aria-label={`Create article from ${record.title}`}>
-                              <FilePlus2 className="mr-1 h-4 w-4" />Create
-                            </Button>
-                          ) : null}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
+            <Select value={criterionFilter} onValueChange={(value) => { setCriterionFilter(value); setPage(1); }}>
+              <SelectTrigger aria-label="Criterion" className={FILTER_SELECT_CLASS}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Criteria</SelectItem>
+                <SelectItem value="none">No criterion</SelectItem>
+                {criterionCodes.map((code) => {
+                  const text = criteria.find((item) => item.code === code)?.text;
+                  return <SelectItem key={code} value={code}>{text ? `${code} - ${text.slice(0, 40)}` : code}</SelectItem>;
                 })}
-              </TableBody>
-            </Table>
-          )}
+              </SelectContent>
+            </Select>
 
-          {filtered.length > PAGE_SIZE ? (
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Page {currentPage} of {pageCount}</span>
-              <div className="flex gap-2">
-                <Button size="sm" variant="outline" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Previous</Button>
-                <Button size="sm" variant="outline" disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)}>Next</Button>
-              </div>
-            </div>
-          ) : null}
-        </CardContent>
-      </Card>
+            <Select value={articleFilter} onValueChange={(value) => { setArticleFilter(parseArticleFilter(value)); setPage(1); }}>
+              <SelectTrigger aria-label="Article" className={FILTER_SELECT_CLASS}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Article: Any</SelectItem>
+                <SelectItem value="linked">With article</SelectItem>
+                <SelectItem value="unlinked">Without article</SelectItem>
+              </SelectContent>
+            </Select>
+          </>
+        )}
+      />
+
+      <BulkActionBar
+        selectedCount={selected.size}
+        filteredCount={filtered.length}
+        allFilteredSelected={allFilteredSelected}
+        criteria={criteria}
+        busy={bulkBusy}
+        getImpact={getBulkImpact}
+        onSelectAllFiltered={() => setSelected(new Set(filtered.map((record) => record.id)))}
+        onClear={() => setSelected(new Set())}
+        onApply={handleBulkApply}
+      />
+
+      {isLoading ? (
+        <PageState title="Loading records..." description="Please wait while we fetch your records." />
+      ) : records.length === 0 ? (
+        <PageState
+          icon={<ListChecks className="h-12 w-12" />}
+          title="No records yet"
+          description="Import the articles export from Parsifal, or upload a .bib/.nbib/.ris file in the Protocol databases."
+        />
+      ) : filtered.length === 0 ? (
+        <PageState
+          icon={<ListChecks className="h-12 w-12" />}
+          title="No records match these filters"
+          description="Adjust your filters to broaden the results."
+          actions={<Button variant="outline" onClick={clearFilters}>Clear filters</Button>}
+        />
+      ) : (
+        <>
+          <div className="flex items-center justify-between">
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Checkbox
+                aria-label="Select all on this page"
+                checked={pageRows.length > 0 && pageRows.every((record) => selected.has(record.id))}
+                onCheckedChange={(checked) => togglePage(checked === true)}
+              />
+              <span>{filtered.length} of {records.length} records</span>
+            </label>
+            <p className="text-sm text-muted-foreground/90">Page {currentPage} of {pageCount}</p>
+          </div>
+
+          <div className="space-y-3" role="list">
+            {pageRows.map((record) => (
+              <ScreeningRecordCard
+                key={record.id}
+                record={record}
+                selected={selected.has(record.id)}
+                onSelectedChange={(checked) => toggleRow(record.id, checked)}
+                onDecide={() => setDecidingId(record.id)}
+                onCreateArticle={() => handleCreateArticle(record)}
+              />
+            ))}
+          </div>
+
+          <ListPagination page={currentPage} totalPages={pageCount} totalItems={filtered.length} pageSize={PAGE_SIZE} onPageChange={setPage} />
+        </>
+      )}
 
       <DecisionDialog
         record={deciding}

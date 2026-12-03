@@ -109,7 +109,7 @@ describe("Screening page", () => {
   it("saves a decision with the chosen status", async () => {
     mocks.saveDecisionMock.mockResolvedValue({});
     renderPage();
-    const row = (await screen.findByText("Third duplicate")).closest("tr") as HTMLElement;
+    const row = (await screen.findByText("Third duplicate")).closest('[role="listitem"]') as HTMLElement;
     fireEvent.click(within(row).getByRole("button", { name: "Decide" }));
 
     fireEvent.change(await screen.findByLabelText("Comments"), { target: { value: "same as r1" } });
@@ -139,8 +139,8 @@ describe("Screening page", () => {
   it("applies a bulk decision to the selected records", async () => {
     mocks.saveBulkMock.mockResolvedValue(2);
     renderPage();
-    const first = (await screen.findByText("First accepted")).closest("tr") as HTMLElement;
-    const third = screen.getByText("Third duplicate").closest("tr") as HTMLElement;
+    const first = (await screen.findByText("First accepted")).closest('[role="listitem"]') as HTMLElement;
+    const third = screen.getByText("Third duplicate").closest('[role="listitem"]') as HTMLElement;
     fireEvent.click(within(first).getByRole("checkbox"));
     fireEvent.click(within(third).getByRole("checkbox"));
 
