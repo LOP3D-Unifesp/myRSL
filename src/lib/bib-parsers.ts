@@ -74,7 +74,8 @@ export function parseBibtex(content: string): ParsedRecord[] {
       entry_type: entryType,
       keywords: getField("keywords") ?? getField("author_keywords"),
       url: getField("url"),
-      document_type: entryType,
+      // Scopus states the real type in a `type` field ("Review", "Conference paper"); @ARTICLE is too coarse.
+      document_type: getField("document_type") ?? getField("type") ?? entryType,
       citation_count: extractCitationCount([
         getField("times-cited"),
         getField("cited-by"),
@@ -88,6 +89,18 @@ export function parseBibtex(content: string): ParsedRecord[] {
 }
 
 // ── NBIB (MEDLINE) ───────────────────────────────────────────────────────────
+
+// A MEDLINE record lists several publication types ("Journal Article", "Review", "Research Support, ...").
+// Prefer the one that says what kind of study it is over the generic ones.
+const INFORMATIVE_PUBLICATION_TYPE = /review|meta-analysis|case report|clinical trial|randomi[sz]ed|editorial|letter|comment|guideline|book|conference|congress|preprint/i;
+
+export function pickPublicationType(types: string[]): string | null {
+  return (
+    types.find((type) => INFORMATIVE_PUBLICATION_TYPE.test(type))
+    ?? types.find((type) => !/^research support/i.test(type))
+    ?? null
+  );
+}
 
 export function parseNbib(content: string): ParsedRecord[] {
   const records: ParsedRecord[] = [];
@@ -130,7 +143,7 @@ export function parseNbib(content: string): ParsedRecord[] {
       entry_type: null,
       keywords: joined("OT") ?? joined("MH"),
       url: pmid ? `https://pubmed.ncbi.nlm.nih.gov/${pmid}/` : null,
-      document_type: single("PT"),
+      document_type: pickPublicationType(tagged["PT"] ?? []),
       citation_count: null,
     });
   }

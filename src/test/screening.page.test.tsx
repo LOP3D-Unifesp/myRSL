@@ -106,6 +106,70 @@ describe("Screening page", () => {
     expect(screen.getByText("No records match these filters")).toBeInTheDocument();
   });
 
+  it("filters by publication type and shows it on the card", async () => {
+    // jsdom lacks the pointer/scroll APIs Radix Select relies on
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+    window.HTMLElement.prototype.hasPointerCapture = vi.fn();
+    window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+    mocks.fetchRecordsMock.mockResolvedValue([
+      record({ id: "r1", title: "A journal paper", document_type: "article" }),
+      record({ id: "r2", title: "A literature review", document_type: "Review" }),
+      record({ id: "r3", title: "A conference paper", document_type: "inproceedings" }),
+      record({ id: "r4", title: "Not typed", document_type: null }),
+    ]);
+    renderPage();
+    expect(await screen.findByText("A literature review")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Toggle advanced filters" }));
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Type" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("option", { name: "Review (1)" }));
+    expect(screen.getByText("A literature review")).toBeInTheDocument();
+    expect(screen.queryByText("A journal paper")).not.toBeInTheDocument();
+    expect(screen.getByText("1 of 4 records")).toBeInTheDocument();
+
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Type" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("option", { name: "Not specified (1)" }));
+    expect(screen.getByText("Not typed")).toBeInTheDocument();
+    expect(screen.queryByText("A literature review")).not.toBeInTheDocument();
+  });
+
+  it("counts each option on top of the other active filters", async () => {
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+    window.HTMLElement.prototype.hasPointerCapture = vi.fn();
+    window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+    mocks.fetchRecordsMock.mockResolvedValue([
+      record({ id: "r1", title: "Accepted review", document_type: "Review", status: "accepted", source_database: "Scopus" }),
+      record({ id: "r2", title: "Pending article", document_type: "article", source_database: "Scopus" }),
+      record({ id: "r3", title: "Pending review", document_type: "Review", source_database: "IEEE" }),
+      record({ id: "r4", title: "Pending book", document_type: "book", source_database: "IEEE" }),
+    ]);
+    renderPage("/screening?status=unclassified&type=review");
+    expect(await screen.findByText("Pending review")).toBeInTheDocument();
+
+    // status chips count the review type only; the type filter's own count ignores itself
+    expect(screen.getByRole("button", { name: "All (2)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Accepted (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Unclassified (1)" })).toBeInTheDocument();
+    // database chips: unclassified reviews only
+    expect(screen.getByRole("button", { name: "IEEE (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Scopus (0)" })).toBeInTheDocument();
+
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Type" }), { key: "Enter" });
+    expect(await screen.findByRole("option", { name: "Review (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Article (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Book (1)" })).toBeInTheDocument();
+  });
+
+  it("applies the type filter from the address", async () => {
+    mocks.fetchRecordsMock.mockResolvedValue([
+      record({ id: "r1", title: "A journal paper", document_type: "article" }),
+      record({ id: "r2", title: "A conference paper", document_type: "Conference paper" }),
+    ]);
+    renderPage("/screening?type=conference_paper");
+    expect(await screen.findByText("A conference paper")).toBeInTheDocument();
+    expect(screen.queryByText("A journal paper")).not.toBeInTheDocument();
+  });
+
   it("saves a decision with the chosen status", async () => {
     mocks.saveDecisionMock.mockResolvedValue({});
     renderPage();
@@ -153,6 +217,32 @@ describe("Screening page", () => {
     const [targets, decision] = mocks.saveBulkMock.mock.calls[0];
     expect(targets.map((t: { id: string }) => t.id).sort()).toEqual(["r1", "r3"]);
     expect(decision).toEqual({ status: "duplicate", criterion_code: null });
+  });
+
+  it("offers only the matching criterion kind when accepting or rejecting in bulk", async () => {
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+    window.HTMLElement.prototype.hasPointerCapture = vi.fn();
+    window.HTMLElement.prototype.releasePointerCapture = vi.fn();
+    mocks.fetchCriteriaMock.mockResolvedValue([
+      { id: "c1", review_id: "rev", kind: "inclusion", code: "IC1", text: "Reports on control", position: 0 },
+      { id: "c2", review_id: "rev", kind: "exclusion", code: "EC1", text: "Does not involve EMG", position: 1 },
+    ]);
+    mocks.saveBulkMock.mockResolvedValue(1);
+    mocks.fetchRecordsMock.mockResolvedValue([record({ id: "r1", title: "Only unclassified" })]);
+    renderPage();
+    const card = (await screen.findByText("Only unclassified")).closest('[role="listitem"]') as HTMLElement;
+    fireEvent.click(within(card).getByRole("checkbox"));
+    const bar = await screen.findByRole("toolbar", { name: "Bulk actions" });
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Rejected" }));
+    fireEvent.keyDown(within(bar).getByRole("combobox", { name: "Exclusion criterion for the batch" }), { key: "Enter" });
+    expect(await screen.findByRole("option", { name: /EC1 - Does not involve EMG/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /IC1/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("option", { name: /EC1 - Does not involve EMG/ }));
+    fireEvent.click(within(bar).getByRole("button", { name: "Apply rejected to 1" }));
+
+    await waitFor(() => expect(mocks.saveBulkMock).toHaveBeenCalled());
+    expect(mocks.saveBulkMock.mock.calls[0][1]).toEqual({ status: "rejected", criterion_code: "EC1" });
   });
 });
 

@@ -19,7 +19,7 @@ describe("fetchOpenAlexWorks", () => {
       ok: true,
       json: async () => ({
         results: [
-          { doi: "https://doi.org/10.1/ABC", cited_by_count: 5, abstract_inverted_index: { Hi: [0] } },
+          { doi: "https://doi.org/10.1/ABC", cited_by_count: 5, abstract_inverted_index: { Hi: [0] }, type: "proceedings-article" },
           { doi: "https://doi.org/10.1/none", cited_by_count: null },
         ],
       }),
@@ -27,7 +27,7 @@ describe("fetchOpenAlexWorks", () => {
     vi.stubGlobal("fetch", fetchMock);
     const works = await fetchOpenAlexWorks(["10.1/abc", "10.1/abc", "10.1/none"]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(works.get("10.1/abc")).toEqual({ doi: "10.1/abc", citation_count: 5, abstract: "Hi" });
+    expect(works.get("10.1/abc")).toEqual({ doi: "10.1/abc", citation_count: 5, abstract: "Hi", document_type: "conference paper" });
     expect(works.has("10.1/none")).toBe(false);
   });
 

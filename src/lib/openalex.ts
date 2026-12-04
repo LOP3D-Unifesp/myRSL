@@ -2,7 +2,23 @@ export type OpenAlexWork = {
   doi: string;
   citation_count: number;
   abstract: string | null;
+  document_type: string | null;
 };
+
+// OpenAlex work types, in the wording used for records imported from files.
+const OPENALEX_TYPE_LABELS: Record<string, string> = {
+  article: "article",
+  review: "review",
+  "book-chapter": "book chapter",
+  book: "book",
+  "proceedings-article": "conference paper",
+  proceedings: "proceedings",
+};
+
+export function openAlexDocumentType(type: string | null | undefined): string | null {
+  if (!type) return null;
+  return OPENALEX_TYPE_LABELS[type] ?? type.replace(/-/g, " ");
+}
 
 const OPENALEX_WORKS_URL = "https://api.openalex.org/works";
 const BATCH_SIZE = 50;
@@ -23,6 +39,7 @@ type OpenAlexResponse = {
     doi?: string | null;
     cited_by_count?: number | null;
     abstract_inverted_index?: Record<string, number[]> | null;
+    type?: string | null;
   }>;
 };
 
@@ -36,7 +53,7 @@ export async function fetchOpenAlexWorks(dois: string[]): Promise<Map<string, Op
     const params = new URLSearchParams({
       filter: `doi:${batch.join("|")}`,
       "per-page": String(BATCH_SIZE),
-      select: "doi,cited_by_count,abstract_inverted_index",
+      select: "doi,cited_by_count,abstract_inverted_index,type",
     });
     const response = await fetch(`${OPENALEX_WORKS_URL}?${params.toString()}`);
     if (!response.ok) throw new Error(`OpenAlex responded with ${response.status}`);
@@ -49,6 +66,7 @@ export async function fetchOpenAlexWorks(dois: string[]): Promise<Map<string, Op
         doi,
         citation_count: work.cited_by_count,
         abstract: rebuildAbstract(work.abstract_inverted_index),
+        document_type: openAlexDocumentType(work.type),
       });
     }
   }

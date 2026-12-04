@@ -17,11 +17,17 @@ import ScreeningRecordCard from "@/components/screening/ScreeningRecordCard";
 import { useAuthUserId } from "@/contexts/auth-user-id";
 import { articleKeys, protocolKeys, screeningKeys } from "@/lib/article-query-keys";
 import { createArticle, fetchArticleSummaries } from "@/lib/articles";
+import {
+  categoryLabel,
+  documentCategory,
+  isDocumentCategory,
+  sortCategories,
+  type DocumentCategory,
+} from "@/lib/document-types";
 import { fetchProtocolCriteria } from "@/lib/protocol";
 import {
   SCREENING_STATUSES,
   SCREENING_STATUS_LABELS,
-  buildSourceCounts,
   enrichScreeningRecords,
   fetchScreeningRecords,
   isScreeningStatus,
@@ -59,6 +65,8 @@ const Screening = () => {
   const initialStatus = searchParams.get("status") ?? "all";
   const [status, setStatus] = useState<ScreeningStatus | "all">(isScreeningStatus(initialStatus) ? initialStatus : "all");
   const [source, setSource] = useState(searchParams.get("database") ?? "all");
+  const initialType = searchParams.get("type");
+  const [typeFilter, setTypeFilter] = useState<DocumentCategory | "all">(isDocumentCategory(initialType) ? initialType : "all");
   const [search, setSearch] = useState(searchParams.get("q") ?? "");
   const [yearFrom, setYearFrom] = useState(searchParams.get("year_from") ?? "all");
   const [yearTo, setYearTo] = useState(searchParams.get("year_to") ?? "all");
@@ -67,7 +75,7 @@ const Screening = () => {
   const [sort, setSort] = useState<ScreeningSort>(parseSort(searchParams.get("sort")));
   const [page, setPage] = useState(Math.max(1, Number(searchParams.get("page")) || 1));
   const [showAdvanced, setShowAdvanced] = useState(
-    ["year_from", "year_to", "criterion", "article"].some((key) => searchParams.has(key)),
+    ["type", "year_from", "year_to", "criterion", "article"].some((key) => searchParams.has(key)),
   );
   const [fetchingCitations, setFetchingCitations] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -82,18 +90,13 @@ const Screening = () => {
     enabled: Boolean(userId),
   });
 
-  const counts = useMemo(() => {
-    const result: Record<ScreeningStatus, number> = { accepted: 0, rejected: 0, duplicate: 0, unclassified: 0 };
-    for (const record of records) if (isScreeningStatus(record.status)) result[record.status] += 1;
-    return result;
-  }, [records]);
-
-  const sourceCounts = useMemo(() => buildSourceCounts(records), [records]);
-
   const sources = useMemo(
     () => Array.from(new Set(records.map((record) => record.source_database).filter(Boolean) as string[])).sort(),
     [records],
   );
+
+  // Every type present in the review, so the filter keeps listing a type even when its count is 0 right now.
+  const allTypes = useMemo(() => sortCategories(new Set(records.map((record) => documentCategory(record.document_type)))), [records]);
 
   const years = useMemo(
     () => Array.from(new Set(records.map((record) => record.year).filter((year): year is number => year != null))).sort((x, y) => y - x),
@@ -105,13 +108,16 @@ const Screening = () => {
     [records],
   );
 
-  const filtered = useMemo(() => {
+  // Whether a record passes the active filters. `skip` leaves one filter out, which is how the chips and the
+  // type list count what each option would show on top of all the other filters.
+  const matchesFilters = useMemo(() => {
     const term = search.trim().toLowerCase();
     const from = yearFrom === "all" ? null : Number(yearFrom);
     const to = yearTo === "all" ? null : Number(yearTo);
-    const rows = records.filter((record) => {
-      if (status !== "all" && record.status !== status) return false;
-      if (source !== "all" && record.source_database !== source) return false;
+    return (record: ScreeningRecord, skip?: "status" | "source" | "type") => {
+      if (skip !== "status" && status !== "all" && record.status !== status) return false;
+      if (skip !== "source" && source !== "all" && record.source_database !== source) return false;
+      if (skip !== "type" && typeFilter !== "all" && documentCategory(record.document_type) !== typeFilter) return false;
       if (from != null && (record.year == null || record.year < from)) return false;
       if (to != null && (record.year == null || record.year > to)) return false;
       if (criterionFilter === "none" && record.criterion_code) return false;
@@ -120,7 +126,35 @@ const Screening = () => {
       if (articleFilter === "unlinked" && record.article_id) return false;
       if (!term) return true;
       return [record.title, record.authors, record.doi, record.journal, record.comments].filter(Boolean).join(" ").toLowerCase().includes(term);
-    });
+    };
+  }, [status, source, typeFilter, search, yearFrom, yearTo, criterionFilter, articleFilter]);
+
+  const facets = useMemo(() => {
+    const byStatus: Record<ScreeningStatus, number> = { accepted: 0, rejected: 0, duplicate: 0, unclassified: 0 };
+    const bySource = new Map<string, number>();
+    const byType = new Map<DocumentCategory, number>();
+    let statusAll = 0;
+    let sourceAll = 0;
+    for (const record of records) {
+      if (matchesFilters(record, "status")) {
+        statusAll += 1;
+        if (isScreeningStatus(record.status)) byStatus[record.status] += 1;
+      }
+      if (matchesFilters(record, "source")) {
+        sourceAll += 1;
+        const name = record.source_database;
+        if (name) bySource.set(name, (bySource.get(name) ?? 0) + 1);
+      }
+      if (matchesFilters(record, "type")) {
+        const category = documentCategory(record.document_type);
+        byType.set(category, (byType.get(category) ?? 0) + 1);
+      }
+    }
+    return { byStatus, bySource, byType, statusAll, sourceAll };
+  }, [records, matchesFilters]);
+
+  const filtered = useMemo(() => {
+    const rows = records.filter((record) => matchesFilters(record));
 
     const byTitle = (x: ScreeningRecord, y: ScreeningRecord) => (x.title ?? "").localeCompare(y.title ?? "");
     return [...rows].sort((x, y) => {
@@ -131,17 +165,18 @@ const Screening = () => {
       if (sort === "decided_desc") return (y.screened_at ?? "").localeCompare(x.screened_at ?? "") || byTitle(x, y);
       return byTitle(x, y);
     });
-  }, [records, status, source, search, yearFrom, yearTo, criterionFilter, articleFilter, sort]);
+  }, [records, matchesFilters, sort]);
 
   // The selection only makes sense for the list it was made on.
   useEffect(() => {
     setSelected(new Set());
-  }, [status, source, search, yearFrom, yearTo, criterionFilter, articleFilter]);
+  }, [status, source, typeFilter, search, yearFrom, yearTo, criterionFilter, articleFilter]);
 
   const duplicateGroups = useMemo(() => (duplicatesOpen ? findDuplicateGroups(records) : []), [duplicatesOpen, records]);
 
   const advancedFiltersCount =
-    (yearFrom !== "all" ? 1 : 0)
+    (typeFilter !== "all" ? 1 : 0)
+    + (yearFrom !== "all" ? 1 : 0)
     + (yearTo !== "all" ? 1 : 0)
     + (criterionFilter !== "all" ? 1 : 0)
     + (articleFilter !== "all" ? 1 : 0);
@@ -149,6 +184,7 @@ const Screening = () => {
   const clearFilters = () => {
     setStatus("all");
     setSource("all");
+    setTypeFilter("all");
     setSearch("");
     setYearFrom("all");
     setYearTo("all");
@@ -167,6 +203,7 @@ const Screening = () => {
     if (search.trim()) params.set("q", search.trim());
     if (status !== "all") params.set("status", status);
     if (source !== "all") params.set("database", source);
+    if (typeFilter !== "all") params.set("type", typeFilter);
     if (yearFrom !== "all") params.set("year_from", yearFrom);
     if (yearTo !== "all") params.set("year_to", yearTo);
     if (criterionFilter !== "all") params.set("criterion", criterionFilter);
@@ -174,7 +211,7 @@ const Screening = () => {
     if (sort !== "title_asc") params.set("sort", sort);
     if (currentPage > 1) params.set("page", String(currentPage));
     if (params.toString() !== searchParams.toString()) setSearchParams(params, { replace: true });
-  }, [search, status, source, yearFrom, yearTo, criterionFilter, articleFilter, sort, currentPage, searchParams, setSearchParams]);
+  }, [search, status, source, typeFilter, yearFrom, yearTo, criterionFilter, articleFilter, sort, currentPage, searchParams, setSearchParams]);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: screeningKeys.records(userId) });
 
@@ -291,8 +328,8 @@ const Screening = () => {
   };
 
   const statusChips: Array<{ key: ScreeningStatus | "all"; label: string; count: number }> = [
-    { key: "all", label: "All", count: records.length },
-    ...SCREENING_STATUSES.map((item) => ({ key: item, label: SCREENING_STATUS_LABELS[item], count: counts[item] })),
+    { key: "all", label: "All", count: facets.statusAll },
+    ...SCREENING_STATUSES.map((item) => ({ key: item, label: SCREENING_STATUS_LABELS[item], count: facets.byStatus[item] })),
   ];
 
   return (
@@ -348,11 +385,11 @@ const Screening = () => {
             {sources.length > 1 ? (
               <FilterChipRow label="Database">
                 <FilterChip active={source === "all"} onClick={() => { setSource("all"); setPage(1); }}>
-                  All ({records.length})
+                  All ({facets.sourceAll})
                 </FilterChip>
                 {sources.map((name) => (
                   <FilterChip key={name} active={source === name} onClick={() => { setSource(name); setPage(1); }}>
-                    {name} ({sourceCounts.get(name)?.total ?? 0})
+                    {name} ({facets.bySource.get(name) ?? 0})
                   </FilterChip>
                 ))}
               </FilterChipRow>
@@ -388,6 +425,16 @@ const Screening = () => {
               <SelectContent>
                 <SelectItem value="all">Year To</SelectItem>
                 {years.map((year) => <SelectItem key={`to-${year}`} value={String(year)}>To {year}</SelectItem>)}
+              </SelectContent>
+            </Select>
+
+            <Select value={typeFilter} onValueChange={(value) => { setTypeFilter(isDocumentCategory(value) ? value : "all"); setPage(1); }}>
+              <SelectTrigger aria-label="Type" className={FILTER_SELECT_CLASS}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Type: Any</SelectItem>
+                {allTypes.map((category) => (
+                  <SelectItem key={category} value={category}>{categoryLabel(category)} ({facets.byType.get(category) ?? 0})</SelectItem>
+                ))}
               </SelectContent>
             </Select>
 

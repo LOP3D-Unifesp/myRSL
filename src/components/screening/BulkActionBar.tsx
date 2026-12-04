@@ -34,16 +34,21 @@ type Props = {
 const BulkActionBar = ({ selectedCount, filteredCount, allFilteredSelected, criteria, busy, getImpact, onSelectAllFiltered, onClear, onApply }: Props) => {
   const [criterion, setCriterion] = useState(NO_CRITERION);
   const [pending, setPending] = useState<ScreeningStatus | null>(null);
+  // Accept and Reject need a criterion step first; Duplicate and Reset apply straight away.
+  const [choice, setChoice] = useState<"accepted" | "rejected" | null>(null);
 
   if (selectedCount === 0) return null;
 
   const kind = (status: ScreeningStatus) => (status === "accepted" ? "inclusion" : status === "rejected" ? "exclusion" : null);
   const criterionFor = (status: ScreeningStatus) => (kind(status) && criterion !== NO_CRITERION ? criterion : null);
-  const criterionOptions = criteria.filter((item) => item.kind === "inclusion" || item.kind === "exclusion");
+  const choiceKind = choice ? kind(choice) : null;
+  const criterionOptions = criteria.filter((item) => item.kind === choiceKind);
 
   const run = async (status: ScreeningStatus) => {
     setPending(null);
     await onApply(status, criterionFor(status));
+    setChoice(null);
+    setCriterion(NO_CRITERION);
   };
 
   const request = (status: ScreeningStatus) => {
@@ -52,35 +57,71 @@ const BulkActionBar = ({ selectedCount, filteredCount, allFilteredSelected, crit
     else void run(status);
   };
 
+  const chooseAction = (status: ScreeningStatus) => {
+    if (status === "accepted" || status === "rejected") {
+      setChoice((current) => (current === status ? null : status));
+      setCriterion(NO_CRITERION);
+    } else {
+      setChoice(null);
+      request(status);
+    }
+  };
+
   const impact = pending ? getImpact(pending) : null;
 
   return (
     <>
-      <div role="toolbar" aria-label="Bulk actions" className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
-        <span className="text-sm font-medium">{selectedCount} selected</span>
-        {!allFilteredSelected && filteredCount > selectedCount ? (
-          <Button variant="link" size="sm" className="h-auto p-0" onClick={onSelectAllFiltered}>Select all {filteredCount}</Button>
-        ) : null}
-        <Button variant="ghost" size="sm" onClick={onClear}>Clear</Button>
+      <div role="toolbar" aria-label="Bulk actions" className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-medium">{selectedCount} selected</span>
+          {!allFilteredSelected && filteredCount > selectedCount ? (
+            <Button variant="link" size="sm" className="h-auto p-0" onClick={onSelectAllFiltered}>Select all {filteredCount}</Button>
+          ) : null}
+          <Button variant="ghost" size="sm" onClick={onClear}>Clear</Button>
 
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Select value={criterion} onValueChange={setCriterion}>
-            <SelectTrigger className="h-8 w-56" aria-label="Criterion for the batch"><SelectValue placeholder="Criterion (optional)" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_CRITERION}>No criterion</SelectItem>
-              {criterionOptions.map((item) => (
-                <SelectItem key={item.code} value={item.code}>
-                  {item.code} - {item.text.length > 50 ? `${item.text.slice(0, 50)}...` : item.text}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {ACTIONS.map((status) => (
-            <Button key={status} size="sm" variant="outline" disabled={busy} onClick={() => request(status)}>
-              {status === "unclassified" ? "Reset" : SCREENING_STATUS_LABELS[status]}
-            </Button>
-          ))}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {ACTIONS.map((status) => (
+              <Button
+                key={status}
+                variant={choice === status ? "default" : "outline"}
+                disabled={busy}
+                aria-pressed={choice === status}
+                onClick={() => chooseAction(status)}
+              >
+                {status === "unclassified" ? "Reset" : SCREENING_STATUS_LABELS[status]}
+              </Button>
+            ))}
+          </div>
         </div>
+
+        {choice ? (
+          <div className="flex flex-col gap-2 border-t border-primary/20 pt-3 sm:flex-row sm:items-end">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <span className="px-1 text-sm font-medium text-muted-foreground">
+                {choiceKind === "inclusion" ? "Inclusion criterion (optional)" : "Exclusion criterion (optional)"}
+              </span>
+              <Select value={criterion} onValueChange={setCriterion}>
+                <SelectTrigger
+                  className="h-auto min-h-10 whitespace-normal bg-background py-2 text-left leading-snug [&>span]:line-clamp-none"
+                  aria-label={choiceKind === "inclusion" ? "Inclusion criterion for the batch" : "Exclusion criterion for the batch"}
+                >
+                  <SelectValue placeholder="Select a criterion" />
+                </SelectTrigger>
+                <SelectContent className="max-w-[min(42rem,92vw)]">
+                  <SelectItem value={NO_CRITERION} className="items-start whitespace-normal py-2 leading-snug">Not specified</SelectItem>
+                  {criterionOptions.map((item) => (
+                    <SelectItem key={item.code} value={item.code} className="items-start whitespace-normal py-2 leading-snug">
+                      <span className="font-semibold">{item.code}</span> - {item.text}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <Button disabled={busy} onClick={() => request(choice)}>
+              Apply {SCREENING_STATUS_LABELS[choice].toLowerCase()} to {selectedCount}
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       <AlertDialog open={pending !== null} onOpenChange={(open) => { if (!open) setPending(null); }}>
