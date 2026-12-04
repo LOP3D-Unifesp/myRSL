@@ -94,6 +94,7 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
       const parts: string[] = [`${result.total} in file`];
       parts.push(`${result.imported} added to screening`);
       if (result.skipped > 0) parts.push(`${result.skipped} already in this review`);
+      if (result.updated > 0) parts.push(`${result.updated} existing records filled in with missing data`);
       if (result.crossdb > 0) parts.push(`${result.crossdb} also in another database`);
       const typeBreakdown = Object.entries(result.by_type).map(([t, n]) => `${n} ${t}`).join(" · ");
       toast.success(`${file.name}: ${parts.join(", ")}${typeBreakdown ? ` (${typeBreakdown})` : ""}`);

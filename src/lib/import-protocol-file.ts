@@ -2,13 +2,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { requireActiveReviewId } from "@/lib/active-review";
 import { inActiveReview } from "@/lib/articles";
 import type { Database } from "@/integrations/supabase/types";
-import { detectAndParse } from "@/lib/bib-parsers";
+import { detectAndParse, type ParsedRecord } from "@/lib/bib-parsers";
 import { normalizeDoi } from "@/lib/doi";
 import { normalizeTitle } from "@/lib/screening-duplicates";
 
 export type ImportResult = {
   total: number;
   imported: number;
+  updated: number;
   skipped: number;
   crossdb: number;
   by_type: Record<string, number>;
@@ -68,12 +69,40 @@ export async function importProtocolFile(
 
   // 2. Fetch existing screening records' doi + title + source_database for dedup
   const { data: existing, error: existingError } = await inActiveReview(
-    supabase.from("screening_records").select("doi, title, url, source_database"),
+    supabase.from("screening_records").select("id, doi, title, url, source_database, abstract, keywords, document_type, citation_count"),
   );
   if (existingError) throw existingError;
 
-  type ExistingRow = { doi: string | null; title: string | null; url: string | null; source_database: string | null };
+  type ExistingRow = {
+    id: string;
+    doi: string | null;
+    title: string | null;
+    url: string | null;
+    source_database: string | null;
+    abstract: string | null;
+    keywords: string | null;
+    document_type: string | null;
+    citation_count: number | null;
+  };
   const existingRows = (existing ?? []) as ExistingRow[];
+
+  // Records already in this database are not added again, but their empty fields are filled from the file.
+  const rowsByDoi = new Map<string, ExistingRow>();
+  const rowsByTitle = new Map<string, ExistingRow[]>();
+  const backfills = new Map<string, Record<string, unknown>>();
+  const queueBackfill = (row: ExistingRow | undefined, rec: ParsedRecord) => {
+    if (!row) return;
+    const patch: Record<string, unknown> = { ...(backfills.get(row.id) ?? {}) };
+    if (!row.document_type && rec.document_type) patch.document_type = rec.document_type;
+    if (!row.abstract && rec.abstract) patch.abstract = rec.abstract;
+    if (!row.keywords && rec.keywords) patch.keywords = rec.keywords;
+    if (!row.url && rec.url) patch.url = rec.url;
+    if (row.citation_count == null && rec.citation_count != null) {
+      patch.citation_count = rec.citation_count;
+      patch.citation_source = "file";
+    }
+    if (Object.keys(patch).length > 0) backfills.set(row.id, patch);
+  };
 
   // Build sets for dedup:
   //   sameSourceSet: "doi|source" — exact duplicate in same DB
@@ -92,8 +121,13 @@ export async function importProtocolFile(
     if (rowDoi) {
       sameSourceSet.add(`doi:${rowDoi}|${src}`);
       anySourceSet.add(rowDoi);
+      rowsByDoi.set(`${rowDoi}|${src}`, row);
     }
-    if (row.title) addTitle(normalizeTitle(row.title), src, row.url);
+    if (row.title) {
+      const titleKey = normalizeTitle(row.title);
+      addTitle(titleKey, src, row.url);
+      rowsByTitle.set(`${titleKey}|${src}`, [...(rowsByTitle.get(`${titleKey}|${src}`) ?? []), row]);
+    }
   }
 
   // 3. Categorize
@@ -110,8 +144,16 @@ export async function importProtocolFile(
     if (rec.entry_type) by_type[rec.entry_type] = (by_type[rec.entry_type] ?? 0) + 1;
 
     // Skip if already exists in this same database (by DOI or title)
-    if (doiKey && sameSourceSet.has(`doi:${doiKey}|${src}`)) { skipped++; continue; }
-    if (!doiKey && titleKey && isSameTitleRecord(titlesBySource.get(`${titleKey}|${src}`), rec.url)) { skipped++; continue; }
+    if (doiKey && sameSourceSet.has(`doi:${doiKey}|${src}`)) {
+      queueBackfill(rowsByDoi.get(`${doiKey}|${src}`), rec);
+      skipped++;
+      continue;
+    }
+    if (!doiKey && titleKey && isSameTitleRecord(titlesBySource.get(`${titleKey}|${src}`), rec.url)) {
+      queueBackfill(rowsByTitle.get(`${titleKey}|${src}`)?.find((row) => isSameTitleRecord([row.url], rec.url)), rec);
+      skipped++;
+      continue;
+    }
 
     if (doiKey && anySourceSet.has(doiKey)) {
       crossdb++;
@@ -173,9 +215,22 @@ export async function importProtocolFile(
     if (insertError) throw insertError;
   }
 
+  // 7. Fill the empty fields of records that were already in this database
+  const backfillEntries = Array.from(backfills.entries());
+  const CONCURRENCY = 10;
+  for (let i = 0; i < backfillEntries.length; i += CONCURRENCY) {
+    await Promise.all(
+      backfillEntries.slice(i, i + CONCURRENCY).map(async ([id, patch]) => {
+        const { error: updateError } = await supabase.from("screening_records").update(patch).eq("id", id);
+        if (updateError) throw updateError;
+      }),
+    );
+  }
+
   return {
     total: parsed.length,
     imported: toInsert.length,
+    updated: backfills.size,
     skipped,
     crossdb,
     by_type,

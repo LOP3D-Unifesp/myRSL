@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { documentCategoryLabel } from "@/lib/document-types";
 import type { ProtocolCriterion } from "@/lib/protocol";
 import {
   SCREENING_STATUS_LABELS,
@@ -69,7 +70,8 @@ const ScreeningRecordCard = ({ record, criteria, selected, onSelectedChange, onS
   const savedCriterion = criteria.find((item) => item.code === record.criterion_code) ?? null;
   const abstract = record.abstract ?? "";
   const longAbstract = abstract.length > ABSTRACT_CLAMP_CHARS;
-  const meta = [record.journal, record.year, record.document_type].filter(Boolean).join(" · ");
+  const meta = [record.journal, record.year].filter(Boolean).join(" · ");
+  const typeLabel = record.document_type ? documentCategoryLabel(record.document_type) : null;
 
   const save = async () => {
     setSaving(true);
@@ -112,6 +114,9 @@ const ScreeningRecordCard = ({ record, criteria, selected, onSelectedChange, onS
             {record.authors ? <p className="text-base text-foreground/90">{record.authors}</p> : null}
             <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               {meta ? <span>{meta}</span> : null}
+              {typeLabel ? (
+                <Badge variant="secondary" className="text-xs" title={`Type in the file: ${record.document_type}`}>{typeLabel}</Badge>
+              ) : null}
               {record.source_database ? <Badge variant="outline" className="text-xs">{record.source_database}</Badge> : null}
               <Badge variant="secondary" className="font-mono text-xs" title={record.citation_source ? `Source: ${record.citation_source}` : undefined}>
                 {record.citation_count != null ? `${record.citation_count} cited` : "Citations n/a"}

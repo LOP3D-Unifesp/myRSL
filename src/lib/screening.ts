@@ -128,11 +128,15 @@ export async function saveBulkScreeningDecision(
 
 export type CitationEnrichmentResult = { checked: number; updated: number };
 
-// Fills citation_count (and a missing abstract) from OpenAlex for records that have a DOI.
-// Counts that came from the imported file are never overwritten; records already looked up are skipped.
+// Fills citation_count, a missing abstract and a missing document type from OpenAlex for records that have a DOI.
+// Values that came from the imported file are never overwritten; records already looked up for citations are skipped.
 export async function enrichScreeningRecords(): Promise<CitationEnrichmentResult> {
   const { data, error } = await inActiveReview(
-    supabase.from("screening_records").select("id, doi, abstract").not("doi", "is", null).is("citation_count", null).is("citations_checked_at", null),
+    supabase
+      .from("screening_records")
+      .select("id, doi, abstract, document_type, citation_count, citations_checked_at")
+      .not("doi", "is", null)
+      .or("document_type.is.null,and(citation_count.is.null,citations_checked_at.is.null)"),
   );
   if (error) throw error;
   const candidates = (data ?? []).filter((row) => row.doi);
@@ -147,13 +151,18 @@ export async function enrichScreeningRecords(): Promise<CitationEnrichmentResult
     await Promise.all(
       candidates.slice(i, i + CONCURRENCY).map(async (row) => {
         const work = works.get(normalizeDoi(row.doi) as string);
-        const payload: Record<string, unknown> = { citations_checked_at: checkedAt };
+        const needsCitations = row.citation_count == null && row.citations_checked_at == null;
+        const payload: Record<string, unknown> = needsCitations ? { citations_checked_at: checkedAt } : {};
         if (work) {
-          payload.citation_count = work.citation_count;
-          payload.citation_source = "openalex";
+          if (needsCitations) {
+            payload.citation_count = work.citation_count;
+            payload.citation_source = "openalex";
+          }
           if (!row.abstract && work.abstract) payload.abstract = work.abstract;
-          updated += 1;
+          if (!row.document_type && work.document_type) payload.document_type = work.document_type;
+          if (Object.keys(payload).length > 0) updated += 1;
         }
+        if (Object.keys(payload).length === 0) return;
         const { error: updateError } = await supabase.from("screening_records").update(payload).eq("id", row.id);
         if (updateError) throw updateError;
       }),
