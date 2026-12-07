@@ -34,6 +34,7 @@ import {
   type Picoc,
   type ProtocolDatabaseWriteInput,
   type ProtocolKeyword,
+  type ReviewType,
 } from "@/lib/protocol";
 
 type ProtocolForm = OverviewValues & {
@@ -54,6 +55,7 @@ const DEFAULT_QA: QaForm[] = QA_QUESTIONS.map((item) => ({ slot: item.key, label
 const EMPTY_FORM: ProtocolForm = {
   title: "",
   objective: "",
+  review_type: "systematic",
   picoc: EMPTY_PICOC,
   keywords: [],
   search_string: "",
@@ -79,7 +81,12 @@ function toPicoc(value: unknown): Picoc {
     comparison: source.comparison ?? "",
     outcome: source.outcome ?? "",
     context: source.context ?? "",
+    concept: source.concept ?? "",
   };
+}
+
+function toReviewType(value: unknown): ReviewType {
+  return value === "scoping" ? "scoping" : "systematic";
 }
 
 function toKeywords(value: unknown): ProtocolForm["keywords"] {
@@ -134,6 +141,7 @@ const Protocol = () => {
     const loaded: ProtocolForm = {
       title: protocol?.title ?? "",
       objective: protocol?.objective ?? "",
+      review_type: toReviewType(protocol?.review_type),
       picoc: toPicoc(protocol?.picoc),
       keywords: toKeywords(protocol?.keywords),
       search_string: protocol?.search_string ?? "",
@@ -179,6 +187,7 @@ const Protocol = () => {
       await saveProtocol({
         title: current.title.trim() || null,
         objective: current.objective.trim() || null,
+        review_type: current.review_type,
         picoc: current.picoc,
         keywords: current.keywords.map((item) => ({ term: item.term, synonyms: splitCommas(item.synonyms) })),
         search_string: current.search_string.trim() || null,

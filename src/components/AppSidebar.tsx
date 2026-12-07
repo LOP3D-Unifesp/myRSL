@@ -47,14 +47,21 @@ const AppSidebar = () => {
     };
   }, [mobileOpen]);
 
+  const isLocal = import.meta.env.VITE_SUPABASE_URL?.includes("127.0.0.1") || import.meta.env.VITE_SUPABASE_URL?.includes("localhost");
+
   const sidebarContent = (
     <>
       <div className="flex h-16 items-center gap-2.5 border-b border-sidebar-border/70 px-4 py-2.5">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sidebar-primary shadow-sm">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary shadow-sm">
           <span className="text-sm font-bold text-sidebar-primary-foreground">L</span>
         </div>
-        <div className="min-w-0">
-          <h2 className="truncate text-[1.05rem] font-semibold leading-none text-sidebar-foreground">LO&P3D</h2>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <h2 className="truncate text-[1.05rem] font-semibold leading-none text-sidebar-foreground">LO&P3D</h2>
+            {isLocal && (
+              <span className="shrink-0 rounded bg-yellow-400 px-1 py-0.5 text-[10px] font-bold leading-none text-yellow-900">LOCAL</span>
+            )}
+          </div>
           <p className="mt-1 truncate text-sm leading-none text-sidebar-foreground/72">Systematic Review</p>
         </div>
         <button
@@ -119,6 +126,9 @@ const AppSidebar = () => {
           <Menu className="h-5 w-5" />
         </Button>
         <span className="ml-2 font-semibold text-foreground">LO&P3D</span>
+        {isLocal && (
+          <span className="ml-1.5 rounded bg-yellow-400 px-1 py-0.5 text-[10px] font-bold leading-none text-yellow-900">LOCAL</span>
+        )}
       </div>
 
       {/* Mobile overlay */}

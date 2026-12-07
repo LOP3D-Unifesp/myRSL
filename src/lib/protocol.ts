@@ -10,29 +10,34 @@ export type ProtocolCriterion = Database["public"]["Tables"]["protocol_criteria"
 export type ProtocolQuestion = Database["public"]["Tables"]["protocol_questions"]["Row"];
 export type ProtocolQaItem = Database["public"]["Tables"]["protocol_qa_items"]["Row"];
 
+export type ReviewType = "systematic" | "scoping";
+
 export type Picoc = {
   population: string;
   intervention: string;
   comparison: string;
   outcome: string;
   context: string;
+  concept: string;
 };
 
 export type ProtocolKeyword = { term: string; synonyms: string[] };
 
-export const EMPTY_PICOC: Picoc = { population: "", intervention: "", comparison: "", outcome: "", context: "" };
+export const EMPTY_PICOC: Picoc = { population: "", intervention: "", comparison: "", outcome: "", context: "", concept: "" };
 
 const optionalText = z.string().max(10000).nullable().optional();
 
 export const protocolWriteSchema = z.object({
   title: z.string().max(500).nullable().optional(),
   objective: optionalText,
+  review_type: z.enum(["systematic", "scoping"]).optional(),
   picoc: z.object({
     population: z.string().max(5000),
     intervention: z.string().max(5000),
     comparison: z.string().max(5000),
     outcome: z.string().max(5000),
     context: z.string().max(5000),
+    concept: z.string().max(5000),
   }),
   keywords: z.array(z.object({ term: z.string().trim().min(1).max(200), synonyms: z.array(z.string().trim().min(1).max(200)).max(100) })).max(100),
   search_string: optionalText,

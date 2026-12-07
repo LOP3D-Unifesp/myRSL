@@ -1,4 +1,3 @@
-
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
@@ -205,14 +204,14 @@ isOneToOne: false
                   ]
                 },"protocols": {
                   Row: {
-                    "created_at": string,"extraction_notes": string | null,"id": string,"keywords": NonNullable<Json>,"languages": (string)[] | null,"objective": string | null,"period_from": number | null,"period_to": number | null,"picoc": NonNullable<Json>,"review_id": string,"search_string": string | null,"title": string | null,"updated_at": string,"user_id": string
+                    "created_at": string,"extraction_notes": string | null,"id": string,"keywords": NonNullable<Json>,"languages": (string)[] | null,"objective": string | null,"period_from": number | null,"period_to": number | null,"picoc": NonNullable<Json>,"review_id": string,"review_type": string,"search_string": string | null,"title": string | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"extraction_notes"?: string | null,"id"?: string,"keywords"?: NonNullable<Json>,"languages"?: (string)[] | null,"objective"?: string | null,"period_from"?: number | null,"period_to"?: number | null,"picoc"?: NonNullable<Json>,"review_id": string,"search_string"?: string | null,"title"?: string | null,"updated_at"?: string,"user_id": string
+                    "created_at"?: string,"extraction_notes"?: string | null,"id"?: string,"keywords"?: NonNullable<Json>,"languages"?: (string)[] | null,"objective"?: string | null,"period_from"?: number | null,"period_to"?: number | null,"picoc"?: NonNullable<Json>,"review_id": string,"review_type"?: string,"search_string"?: string | null,"title"?: string | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"extraction_notes"?: string | null,"id"?: string,"keywords"?: NonNullable<Json>,"languages"?: (string)[] | null,"objective"?: string | null,"period_from"?: number | null,"period_to"?: number | null,"picoc"?: NonNullable<Json>,"review_id"?: string,"search_string"?: string | null,"title"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "created_at"?: string,"extraction_notes"?: string | null,"id"?: string,"keywords"?: NonNullable<Json>,"languages"?: (string)[] | null,"objective"?: string | null,"period_from"?: number | null,"period_to"?: number | null,"picoc"?: NonNullable<Json>,"review_id"?: string,"review_type"?: string,"search_string"?: string | null,"title"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
