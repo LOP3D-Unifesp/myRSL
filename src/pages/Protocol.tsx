@@ -81,8 +81,7 @@ function toPicoc(value: unknown): Picoc {
     comparison: source.comparison ?? "",
     outcome: source.outcome ?? "",
     context: source.context ?? "",
-    // Migrate old data: if concept is absent but intervention has content, copy it over
-    concept: source.concept ?? source.intervention ?? "",
+    concept: source.concept ?? "",
   };
 }
 

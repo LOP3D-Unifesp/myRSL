@@ -65,7 +65,12 @@ const OverviewTab = ({ values, periodError, onChange }: Props) => {
         </div>
         <RadioGroup
           value={values.review_type}
-          onValueChange={(v) => onChange({ ...values, review_type: v as ReviewType })}
+          onValueChange={(v) => {
+            const review_type = v as ReviewType;
+            // Concept starts from Intervention only on the switch, so it never goes stale behind a PICOC review.
+            const concept = review_type === "scoping" && !values.picoc.concept ? values.picoc.intervention : values.picoc.concept;
+            onChange({ ...values, review_type, picoc: { ...values.picoc, concept } });
+          }}
           className="flex flex-wrap gap-4"
         >
           <div className="flex items-center gap-2">

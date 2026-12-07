@@ -30,7 +30,7 @@ const optionalText = z.string().max(10000).nullable().optional();
 export const protocolWriteSchema = z.object({
   title: z.string().max(500).nullable().optional(),
   objective: optionalText,
-  review_type: z.enum(["systematic", "scoping"]).optional().default("systematic"),
+  review_type: z.enum(["systematic", "scoping"]).optional(),
   picoc: z.object({
     population: z.string().max(5000),
     intervention: z.string().max(5000),

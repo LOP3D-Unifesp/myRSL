@@ -151,6 +151,24 @@ describe("Protocol page", () => {
     expect(saved.keywords).toEqual([{ term: "pediatric", synonyms: ["child", "children"] }]);
   });
 
+  it("switches to PCC, starting Concept from Intervention, and saves the review type", async () => {
+    givenEmptyProtocol();
+    renderPage();
+    await screen.findByRole("tab", { name: "Overview" });
+
+    type("Intervention", "Myoelectric prostheses");
+    fireEvent.click(screen.getByLabelText("Scoping Review · PCC (JBI)"));
+
+    expect(screen.queryByLabelText("Intervention")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Concept")).toHaveValue("Myoelectric prostheses");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(mocks.saveProtocolMock).toHaveBeenCalled());
+    const saved = mocks.saveProtocolMock.mock.calls[0][0];
+    expect(saved.review_type).toBe("scoping");
+    expect(saved.picoc.concept).toBe("Myoelectric prostheses");
+  });
+
   it("blocks saving when the period start is after the end", async () => {
     givenEmptyProtocol();
     renderPage();
