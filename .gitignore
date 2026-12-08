@@ -15,6 +15,7 @@ dist-ssr
 .env.*
 .claude
 supabase/.temp
+supabase/.branches
 
 # Editor directories and files
 .vscode/*

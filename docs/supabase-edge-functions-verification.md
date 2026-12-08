@@ -22,7 +22,7 @@ supabase link --project-ref jjthonughzxmdaqasbmy
 Then deploy:
 
 ```bash
-supabase db push
+supabase db push --remote
 supabase functions deploy extract-pdf
 supabase functions deploy chat-with-pdf
 supabase functions deploy sync-dois
