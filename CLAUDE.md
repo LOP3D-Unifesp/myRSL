@@ -9,7 +9,8 @@ Deployed at: `https://lop3d-unifesp.github.io/myRSL/`
 ## Essential Commands
 
 ```bash
-npm run dev          # dev server on http://localhost:8080
+npm run dev          # dev server on http://localhost:8080 (local Docker database)
+npm run dev:remote   # same server against the production database
 npm run typecheck    # tsc --noEmit (run before committing)
 npm run lint         # ESLint
 npm test             # Vitest single run
@@ -17,10 +18,10 @@ npm run test:watch   # Vitest watch mode
 npm run build        # production build (base path /myRSL/)
 ```
 
-For new Supabase migrations:
+For new Supabase migrations (see Database Migrations Workflow):
 
 ```bash
-npm run supabase:migrate:new
+npx supabase migration new <name>
 ```
 
 ---
@@ -147,7 +148,7 @@ npx vitest run src/test/article-schemas.test.ts
 ## Supabase & Edge Functions
 
 - **Generated types** are in `src/integrations/supabase/types.ts` — regenerate with `supabase gen types typescript` after schema changes
-- **Migrations** go in `supabase/migrations/` — use `npm run supabase:migrate:new` to scaffold
+- **Migrations** go in `supabase/migrations/` — create them with `npx supabase migration new <name>`
 - **Edge functions** are Deno (TypeScript). Deploy with `supabase functions deploy <function-name>`
 - `extract-pdf` and `chat-with-pdf` require a valid JWT (`verify_jwt = true`)
 - `sync-dois` does not require JWT (`verify_jwt = false`)
@@ -170,14 +171,19 @@ All four must pass. Push to `main` triggers automatic deployment to GitHub Pages
 
 ## Database Migrations Workflow
 
-1. Write the file in `supabase/migrations/` (`npm run supabase:migrate:new`).
-2. **Apply it to the local Docker database first** (a dump of production, port 54322) and test the app against it:
-   `docker exec -i supabase_db_jjthonughzxmdaqasbmy psql -U postgres -d postgres < supabase/migrations/<file>.sql`
-3. Regenerate types from the local database: `npx supabase gen types typescript --local`.
-4. Apply to the **remote** project only when the user asks, and **before** merging the PR that depends on it. Verify with a read-only query afterwards.
+1. Create the file with `npx supabase migration new <name>`.
+2. **Apply it to the local Docker database first** (a dump of production, port 54322) with `npx supabase db push` (local is the default target) and test the app against it.
+3. Regenerate types: `npx supabase gen types typescript`. Write only the TypeScript to `types.ts`: no CLI warnings, no BOM (PowerShell redirection adds both).
+4. Apply to the **remote** project only when the user asks, and **before** merging the PR that depends on it: `npx supabase db push --remote --dry-run`, check the list, then `npx supabase db push --remote`.
 5. List pending migrations in the PR description.
 
 The remote apply is done by the agent when the user requests it (the user is not expected to run Supabase commands).
+
+**Keep the migration history aligned.** `db push` records each migration under its file's version number.
+
+- **Never** change the schema with the MCP `apply_migration` tool, `db query`, `psql` or the dashboard SQL editor. They either record a new version number or record nothing, and the next `db push` fails.
+- If `db push` reports a history mismatch, compare with `npx supabase migration list --remote`. After confirming that the schema already matches and the user agrees, use `npx supabase migration repair --remote --status reverted <remote-only versions>` and `--status applied <local-only versions already in the schema>`.
+- `npm run supabase:migrate:new` does **not** create a migration file. It sets up a Supabase project (link, `db push`, edge function deploy).
 
 ---
 
