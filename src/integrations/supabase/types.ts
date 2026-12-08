@@ -1,3 +1,4 @@
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
@@ -224,14 +225,14 @@ isOneToOne: true
                   ]
                 },"review_members": {
                   Row: {
-                    "created_at": string,"review_id": string,"reviewer_slot": number | null,"role": string,"user_id": string
+                    "created_at": string,"is_adjudicator": boolean,"review_id": string,"reviewer_slot": number | null,"role": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"review_id": string,"reviewer_slot"?: number | null,"role": string,"user_id": string
+                    "created_at"?: string,"is_adjudicator"?: boolean,"review_id": string,"reviewer_slot"?: number | null,"role": string,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"review_id"?: string,"reviewer_slot"?: number | null,"role"?: string,"user_id"?: string
+                    "created_at"?: string,"is_adjudicator"?: boolean,"review_id"?: string,"reviewer_slot"?: number | null,"role"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -244,28 +245,74 @@ isOneToOne: false
                   ]
                 },"reviews": {
                   Row: {
-                    "created_at": string,"created_by": string,"id": string,"name": string
+                    "created_at": string,"created_by": string,"dual_screening": boolean,"id": string,"name": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by": string,"id"?: string,"name": string
+                    "created_at"?: string,"created_by": string,"dual_screening"?: boolean,"id"?: string,"name": string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string,"id"?: string,"name"?: string
+                    "created_at"?: string,"created_by"?: string,"dual_screening"?: boolean,"id"?: string,"name"?: string
                   }
                   Relationships: [
                     
                   ]
-                },"screening_records": {
+                },"screening_decision_log": {
                   Row: {
-                    "abstract": string | null,"article_id": string | null,"authors": string | null,"citation_count": number | null,"citation_source": string | null,"citations_checked_at": string | null,"comments": string | null,"created_at": string,"criterion_code": string | null,"document_type": string | null,"doi": string | null,"id": string,"journal": string | null,"keywords": string | null,"review_id": string,"screened_at": string | null,"screened_by": string | null,"source_database": string | null,"source_file_id": string | null,"status": string,"title": string | null,"updated_at": string,"url": string | null,"year": number | null
+                    "action": string,"actor_id": string | null,"created_at": string,"data": NonNullable<Json>,"id": number,"record_id": string,"review_id": string,"source": string,"stage": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "abstract"?: string | null,"article_id"?: string | null,"authors"?: string | null,"citation_count"?: number | null,"citation_source"?: string | null,"citations_checked_at"?: string | null,"comments"?: string | null,"created_at"?: string,"criterion_code"?: string | null,"document_type"?: string | null,"doi"?: string | null,"id"?: string,"journal"?: string | null,"keywords"?: string | null,"review_id": string,"screened_at"?: string | null,"screened_by"?: string | null,"source_database"?: string | null,"source_file_id"?: string | null,"status"?: string,"title"?: string | null,"updated_at"?: string,"url"?: string | null,"year"?: number | null
+                    "action": string,"actor_id"?: string | null,"created_at"?: string,"data": NonNullable<Json>,"id"?: never,"record_id": string,"review_id": string,"source": string,"stage": string
                   }
                   Update: {
-                    "abstract"?: string | null,"article_id"?: string | null,"authors"?: string | null,"citation_count"?: number | null,"citation_source"?: string | null,"citations_checked_at"?: string | null,"comments"?: string | null,"created_at"?: string,"criterion_code"?: string | null,"document_type"?: string | null,"doi"?: string | null,"id"?: string,"journal"?: string | null,"keywords"?: string | null,"review_id"?: string,"screened_at"?: string | null,"screened_by"?: string | null,"source_database"?: string | null,"source_file_id"?: string | null,"status"?: string,"title"?: string | null,"updated_at"?: string,"url"?: string | null,"year"?: number | null
+                    "action"?: string,"actor_id"?: string | null,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: never,"record_id"?: string,"review_id"?: string,"source"?: string,"stage"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "screening_decision_log_review_id_fkey"
+      columns: ["review_id"]
+isOneToOne: false
+      referencedRelation: "reviews"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"screening_decisions": {
+                  Row: {
+                    "created_at": string,"criterion_code": string | null,"decision": string,"id": string,"note": string | null,"pediatric_level": string | null,"record_id": string,"review_id": string,"reviewer_id": string,"reviewer_slot": number,"stage": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"criterion_code"?: string | null,"decision": string,"id"?: string,"note"?: string | null,"pediatric_level"?: string | null,"record_id": string,"review_id": string,"reviewer_id": string,"reviewer_slot": number,"stage": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"criterion_code"?: string | null,"decision"?: string,"id"?: string,"note"?: string | null,"pediatric_level"?: string | null,"record_id"?: string,"review_id"?: string,"reviewer_id"?: string,"reviewer_slot"?: number,"stage"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "screening_decisions_record_id_fkey"
+      columns: ["record_id"]
+isOneToOne: false
+      referencedRelation: "screening_records"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "screening_decisions_review_id_fkey"
+      columns: ["review_id"]
+isOneToOne: false
+      referencedRelation: "reviews"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"screening_records": {
+                  Row: {
+                    "abstract": string | null,"article_id": string | null,"authors": string | null,"calibration_batch": number | null,"citation_count": number | null,"citation_source": string | null,"citations_checked_at": string | null,"comments": string | null,"created_at": string,"criterion_code": string | null,"document_type": string | null,"doi": string | null,"ft_outcome": string | null,"id": string,"journal": string | null,"keywords": string | null,"pediatric_level": string | null,"review_id": string,"screened_at": string | null,"screened_by": string | null,"source_database": string | null,"source_file_id": string | null,"status": string,"ta_outcome": string | null,"title": string | null,"updated_at": string,"url": string | null,"year": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "abstract"?: string | null,"article_id"?: string | null,"authors"?: string | null,"calibration_batch"?: number | null,"citation_count"?: number | null,"citation_source"?: string | null,"citations_checked_at"?: string | null,"comments"?: string | null,"created_at"?: string,"criterion_code"?: string | null,"document_type"?: string | null,"doi"?: string | null,"ft_outcome"?: string | null,"id"?: string,"journal"?: string | null,"keywords"?: string | null,"pediatric_level"?: string | null,"review_id": string,"screened_at"?: string | null,"screened_by"?: string | null,"source_database"?: string | null,"source_file_id"?: string | null,"status"?: string,"ta_outcome"?: string | null,"title"?: string | null,"updated_at"?: string,"url"?: string | null,"year"?: number | null
+                  }
+                  Update: {
+                    "abstract"?: string | null,"article_id"?: string | null,"authors"?: string | null,"calibration_batch"?: number | null,"citation_count"?: number | null,"citation_source"?: string | null,"citations_checked_at"?: string | null,"comments"?: string | null,"created_at"?: string,"criterion_code"?: string | null,"document_type"?: string | null,"doi"?: string | null,"ft_outcome"?: string | null,"id"?: string,"journal"?: string | null,"keywords"?: string | null,"pediatric_level"?: string | null,"review_id"?: string,"screened_at"?: string | null,"screened_by"?: string | null,"source_database"?: string | null,"source_file_id"?: string | null,"status"?: string,"ta_outcome"?: string | null,"title"?: string | null,"updated_at"?: string,"url"?: string | null,"year"?: number | null
                   }
                   Relationships: [
                     {
@@ -288,6 +335,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"screening_resolutions": {
+                  Row: {
+                    "created_at": string,"criterion_code": string | null,"decision": string,"id": string,"method": string,"note": string | null,"pediatric_level": string | null,"record_id": string,"resolved_by": string,"review_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"criterion_code"?: string | null,"decision": string,"id"?: string,"method": string,"note"?: string | null,"pediatric_level"?: string | null,"record_id": string,"resolved_by": string,"review_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"criterion_code"?: string | null,"decision"?: string,"id"?: string,"method"?: string,"note"?: string | null,"pediatric_level"?: string | null,"record_id"?: string,"resolved_by"?: string,"review_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "screening_resolutions_record_id_fkey"
+      columns: ["record_id"]
+isOneToOne: true
+      referencedRelation: "screening_records"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "screening_resolutions_review_id_fkey"
+      columns: ["review_id"]
+isOneToOne: false
+      referencedRelation: "reviews"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -297,14 +370,23 @@ isOneToOne: false
             "add_review_member":
 { Args: { "p_email": string,"p_review_id": string }; Returns: undefined
                            },
+"apply_screening_outcome":
+{ Args: { "p_record_id": string,"p_stage": string }; Returns: undefined
+                           },
 "can_view_qa_assessment":
 { Args: { "p_article_id": string,"p_review_id": string,"p_slot": number }; Returns: boolean
+                           },
+"check_exclusion_code":
+{ Args: { "p_code": string,"p_review_id": string }; Returns: undefined
                            },
 "consume_edge_rate_limit":
 { Args: { "p_endpoint": string,"p_ip": unknown,"p_limit": number,"p_subject_key": string,"p_user_id": string,"p_window_seconds": number }; Returns: boolean
                            },
 "create_review":
 { Args: { "p_name": string }; Returns: string
+                           },
+"draw_calibration_sample":
+{ Args: { "p_review_id": string,"p_size"?: number }; Returns: number
                            },
 "is_review_member":
 { Args: { "rid": string }; Returns: boolean
@@ -314,7 +396,7 @@ isOneToOne: false
                            },
 "list_review_members":
 { Args: { "p_review_id": string }; Returns: {
-              "email": string,"full_name": string,"reviewer_slot": number,"role": string,"user_id": string
+              "email": string,"full_name": string,"is_adjudicator": boolean,"reviewer_slot": number,"role": string,"user_id": string
             }[]
                            },
 "my_reviewer_slot":
@@ -325,6 +407,15 @@ isOneToOne: false
                            },
 "save_protocol_lists":
 { Args: { "p_criteria": Json,"p_qa": Json,"p_questions": Json,"p_review_id": string }; Returns: undefined
+                           },
+"screening_pair_complete":
+{ Args: { "p_record_id": string,"p_stage": string }; Returns: boolean
+                           },
+"screening_started":
+{ Args: { "p_review_id": string }; Returns: boolean
+                           },
+"set_adjudicator":
+{ Args: { "p_is_adjudicator": boolean,"p_review_id": string,"p_user_id": string }; Returns: undefined
                            },
 "set_reviewer_slot":
 { Args: { "p_review_id": string,"p_slot": number,"p_user_id": string }; Returns: undefined
