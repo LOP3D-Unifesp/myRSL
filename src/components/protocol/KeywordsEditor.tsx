@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from "lucide-react";
+import ConfirmDeleteDialog from "@/components/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -31,9 +32,15 @@ const KeywordsEditor = ({ items, onChange }: Props) => (
           value={item.synonyms}
           onChange={(e) => onChange(items.map((current, i) => (i === index ? { ...current, synonyms: e.target.value } : current)))}
         />
-        <Button type="button" variant="ghost" size="icon" aria-label={`Remove keyword ${index + 1}`} onClick={() => onChange(items.filter((_, i) => i !== index))}>
-          <Trash2 className="h-4 w-4" />
-        </Button>
+        <ConfirmDeleteDialog
+          title={`Delete keyword ${index + 1}?`}
+          description="It is only removed for good when you save the protocol."
+          onConfirm={() => onChange(items.filter((_, i) => i !== index))}
+        >
+          <Button type="button" variant="ghost" size="icon" aria-label={`Remove keyword ${index + 1}`}>
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </ConfirmDeleteDialog>
       </div>
     ))}
 

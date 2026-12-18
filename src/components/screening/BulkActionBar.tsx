@@ -107,7 +107,7 @@ const BulkActionBar = ({ selectedCount, filteredCount, allFilteredSelected, crit
                 >
                   <SelectValue placeholder="Select a criterion" />
                 </SelectTrigger>
-                <SelectContent className="max-w-[min(42rem,92vw)]">
+                <SelectContent className="max-w-[var(--radix-select-trigger-width)]">
                   <SelectItem value={NO_CRITERION} className="items-start whitespace-normal py-2 leading-snug">Not specified</SelectItem>
                   {criterionOptions.map((item) => (
                     <SelectItem key={item.code} value={item.code} className="items-start whitespace-normal py-2 leading-snug">

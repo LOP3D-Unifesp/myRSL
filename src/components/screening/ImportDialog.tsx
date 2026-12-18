@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Upload } from "lucide-react";
+import { useState } from "react";
+import FileDropZone from "@/components/FileDropZone";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -19,7 +19,6 @@ type Props = {
 };
 
 const ImportDialog = ({ open, criteria, onOpenChange, onImported }: Props) => {
-  const inputRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<ParsifalImportPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,7 +26,6 @@ const ImportDialog = ({ open, criteria, onOpenChange, onImported }: Props) => {
   const reset = () => {
     setPreview(null);
     setError(null);
-    if (inputRef.current) inputRef.current.value = "";
   };
 
   const close = (next: boolean) => {
@@ -78,10 +76,9 @@ const ImportDialog = ({ open, criteria, onOpenChange, onImported }: Props) => {
         </DialogHeader>
 
         <div className="space-y-4">
-          <input ref={inputRef} type="file" accept=".xls,.xlsx" aria-label="Parsifal export file" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
-          <Button variant="outline" onClick={() => inputRef.current?.click()} disabled={busy}>
-            <Upload className="mr-2 h-4 w-4" />{preview ? `Change file (${preview.fileName})` : "Choose file"}
-          </Button>
+          <FileDropZone accept=".xls,.xlsx" inputLabel="Parsifal export file" onFile={onFile} disabled={busy}>
+            {preview ? `Change file (${preview.fileName})` : "Choose file"}
+          </FileDropZone>
 
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
 

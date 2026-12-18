@@ -5,13 +5,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuthUserId } from "@/contexts/auth-user-id";
 import { answersOf, fetchQaAssessments, type ReviewerSlot } from "@/lib/qa-assessments";
-import type { QAKey } from "@/lib/qa-questions";
+import { qaNotesOf, type QAKey } from "@/lib/qa-questions";
 import type { QaQuestionView } from "@/hooks/useProtocolData";
 
 type Props = {
   articleId: string;
   questions: QaQuestionView[];
   finalAnswers: Record<QAKey, string | null>;
+  finalNotes: unknown;
   onOpenReview: () => void;
 };
 
@@ -19,11 +20,12 @@ function formatAnswer(answer: string | null | undefined) {
   if (answer === "Yes") return "Yes (1)";
   if (answer === "Partial") return "Partial (0.5)";
   if (answer === "No") return "No (0)";
+  if (answer === "N/A") return "N/A";
   return "Not set";
 }
 
 // Read-only QA view: the final answer per item, plus each reviewer's answer when they differ.
-export function ArticleQaTab({ articleId, questions, finalAnswers, onOpenReview }: Props) {
+export function ArticleQaTab({ articleId, questions, finalAnswers, finalNotes, onOpenReview }: Props) {
   const userId = useAuthUserId();
   const { data: rows } = useQuery({
     queryKey: ["qa-assessments", articleId] as const,
@@ -57,7 +59,7 @@ export function ArticleQaTab({ articleId, questions, finalAnswers, onOpenReview 
         ) : (
           <span className="text-sm text-muted-foreground">Final answers per item.</span>
         )}
-        <Button variant="outline" size="sm" onClick={onOpenReview}>Open review panel</Button>
+        <Button variant="outline" size="sm" onClick={onOpenReview}>Open quality assessment</Button>
       </div>
 
       {questions.map((question) => {
@@ -75,6 +77,9 @@ export function ArticleQaTab({ articleId, questions, finalAnswers, onOpenReview 
               <Badge variant="outline">{formatAnswer(finalAnswers[question.key])}</Badge>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">{question.description}</p>
+            {qaNotesOf(finalNotes)[question.key] ? (
+              <p className="mt-1 whitespace-pre-wrap text-xs text-foreground">{qaNotesOf(finalNotes)[question.key]}</p>
+            ) : null}
             {split ? (
               <p className="mt-1 text-xs text-warning-foreground">R1: {a} · R2: {b}</p>
             ) : null}

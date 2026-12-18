@@ -260,7 +260,8 @@ describe("Screening card", () => {
     renderPage();
     const card = (await screen.findByText("Open case")).closest('[role="listitem"]') as HTMLElement;
     expect(within(card).getByText("Full abstract text")).toBeInTheDocument();
-    expect(within(card).getByText(/emg; children/)).toBeInTheDocument();
+    expect(within(card).getByText("emg")).toBeInTheDocument();
+    expect(within(card).getByText("children")).toBeInTheDocument();
 
     expect(within(card).getByRole("button", { name: "Save decision" })).toBeDisabled();
     fireEvent.click(within(card).getByRole("button", { name: "Accept" }));

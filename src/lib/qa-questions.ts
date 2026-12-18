@@ -2,7 +2,7 @@ export const QA_QUESTIONS = [
   {
     key: "qa_q1",
     label: "Q1 - Objective, Scope, and Justification",
-    description: "Defines objective, scope, and engineering justification.",
+    description: "Objective, scope and justification (clinical or engineering) are defined.",
   },
   {
     key: "qa_q2",
@@ -53,12 +53,36 @@ export const QA_QUESTIONS = [
 
 export type QAKey = typeof QA_QUESTIONS[number]["key"];
 
-export function calculateQAScore(answers: Record<QAKey, string | null>): number {
+export const QA_ANSWERS = ["Yes", "Partial", "No", "N/A"] as const;
+
+// Why an answer was given: the text or page cited, or why the item is not applicable.
+export type QaNotes = Partial<Record<QAKey, string>>;
+
+export function qaNotesOf(value: unknown): QaNotes {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as QaNotes) : {};
+}
+
+export function missingNaReason(answers: Record<QAKey, string | null>, notes: QaNotes): boolean {
+  return QA_QUESTIONS.some((q) => answers[q.key] === "N/A" && !notes[q.key]?.trim());
+}
+
+// Percentage of the applicable items (N/A leaves the denominator). Null until something is scored.
+export function calculateQAScore(answers: Record<QAKey, string | null>): number | null {
   let score = 0;
+  let applicable = 0;
+  let scored = 0;
   for (const q of QA_QUESTIONS) {
     const val = answers[q.key];
+    if (val === "N/A") continue;
+    applicable += 1;
+    if (val) scored += 1;
     if (val === "Yes") score += 1;
     else if (val === "Partial") score += 0.5;
   }
-  return score;
+  if (!scored) return null;
+  return Math.round((score / applicable) * 1000) / 10;
+}
+
+export function formatQAScore(score: number | null | undefined): string {
+  return score == null ? "-" : `${score}%`;
 }

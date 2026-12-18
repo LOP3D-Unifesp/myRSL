@@ -6,6 +6,7 @@ const fixture = [
   {
     id: "draft-1",
     is_draft: true,
+    included: true,
     created_at: "2026-03-03T10:00:00.000Z",
     author: "Alice",
     first_author: "Alice",
@@ -22,6 +23,7 @@ const fixture = [
   {
     id: "pending-1",
     is_draft: false,
+    included: true,
     created_at: "2026-03-02T10:00:00.000Z",
     author: "Bob",
     first_author: "Bob",
@@ -38,6 +40,7 @@ const fixture = [
   {
     id: "verified-1",
     is_draft: false,
+    included: true,
     created_at: "2026-03-01T10:00:00.000Z",
     author: "Carol",
     first_author: "Carol",
@@ -54,6 +57,7 @@ const fixture = [
   {
     id: "geo-1",
     is_draft: false,
+    included: true,
     created_at: "2026-02-28T10:00:00.000Z",
     author: "Dora",
     first_author: "Dora",
@@ -70,6 +74,7 @@ const fixture = [
   {
     id: "consensus-1",
     is_draft: false,
+    included: true,
     created_at: "2026-02-27T10:00:00.000Z",
     author: "Erin",
     first_author: "Erin",

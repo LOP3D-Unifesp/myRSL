@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import { calculateQAScore, QA_QUESTIONS, type QAKey } from "@/lib/qa-questions";
+import { calculateQAScore, QA_QUESTIONS, type QAKey, type QaNotes } from "@/lib/qa-questions";
 import { requireActiveReviewId } from "@/lib/active-review";
 
 export type QaAssessment = Database["public"]["Tables"]["article_qa_assessments"]["Row"];
@@ -24,9 +24,9 @@ export async function fetchQaAssessments(articleId: string): Promise<QaAssessmen
   return data ?? [];
 }
 
-export async function saveQaAssessment(articleId: string, slot: ReviewerSlot, answers: QaAnswers): Promise<void> {
+export async function saveQaAssessment(articleId: string, slot: ReviewerSlot, answers: QaAnswers, notes: QaNotes): Promise<void> {
   const { error } = await supabase.from("article_qa_assessments").upsert(
-    { article_id: articleId, review_id: requireActiveReviewId(), reviewer_slot: slot, ...answers, qa_score: calculateQAScore(answers) },
+    { article_id: articleId, review_id: requireActiveReviewId(), reviewer_slot: slot, ...answers, qa_notes: notes, qa_score: calculateQAScore(answers) },
     { onConflict: "article_id,reviewer_slot" },
   );
   if (error) throw error;

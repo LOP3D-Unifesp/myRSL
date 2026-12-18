@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   fetchMock: vi.fn(),
   saveMock: vi.fn(),
+  updateMock: vi.fn(),
   membersMock: vi.fn(),
 }));
 
@@ -17,6 +18,10 @@ vi.mock("@/lib/qa-assessments", async () => {
   return { ...actual, fetchQaAssessments: mocks.fetchMock, saveQaAssessment: mocks.saveMock };
 });
 
+vi.mock("@/lib/articles", () => ({ updateArticle: mocks.updateMock }));
+
+import { QaConsensusPanel } from "@/components/article/QaConsensusPanel";
+import type { Article } from "@/lib/articles";
 import QaAssessmentPanel from "@/components/article/QaAssessmentPanel";
 import { AuthUserIdProvider } from "@/contexts/auth-user-id";
 import { answersOf, compareAnswers } from "@/lib/qa-assessments";
@@ -34,17 +39,20 @@ const row = (slot: number, overrides: Record<string, string | null>) => ({
   created_at: "", updated_at: "", ...Object.fromEntries(QA_QUESTIONS.map((question) => [question.key, null])), ...overrides,
 });
 
-function renderPanel(userId: string, onUseAnswer = vi.fn()) {
+function renderWith(userId: string, node: React.ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <AuthUserIdProvider userId={userId}>
-        <QaAssessmentPanel articleId="a1" questions={questions} finalAnswers={answersOf(null)} onUseAnswer={onUseAnswer} />
-      </AuthUserIdProvider>
+      <AuthUserIdProvider userId={userId}>{node}</AuthUserIdProvider>
     </QueryClientProvider>,
   );
-  return onUseAnswer;
 }
+
+const renderPanel = (userId: string) =>
+  renderWith(userId, <QaAssessmentPanel articleId="a1" questions={questions} finished={false} onToggleFinished={vi.fn()} onDirtyChange={vi.fn()} />);
+
+const renderConsensus = (userId: string) =>
+  renderWith(userId, <QaConsensusPanel article={{ id: "a1" } as Article} questions={questions} onSaved={vi.fn()} onDirtyChange={vi.fn()} />);
 
 describe("compareAnswers", () => {
   it("counts only items both reviewers answered", () => {
@@ -76,26 +84,35 @@ describe("QaAssessmentPanel", () => {
     expect(answers.qa_q1).toBe("Yes");
   });
 
-  it("tells the reviewer the other assessment is not visible yet", async () => {
-    mocks.fetchMock.mockResolvedValue([row(1, { qa_q1: "Yes" })]);
+  it("requires a reason before saving an N/A item", async () => {
+    mocks.fetchMock.mockResolvedValue([]);
     renderPanel("u1");
-    expect(await screen.findByText(/appears here once you finish yours/)).toBeInTheDocument();
+    await screen.findByText(/Your assessment \(Reviewer 1\)/);
+    fireEvent.click(document.querySelector("#mine-qa_q1-N\\/A") as HTMLElement);
+    const save = screen.getByRole("button", { name: "Save my assessment" });
+    expect(save).toBeDisabled();
+    fireEvent.change(document.querySelector("#mine-qa_q1-note") as HTMLElement, { target: { value: "No device" } });
+    expect(save).toBeEnabled();
   });
 
-  it("compares both assessments and copies an answer to the final QA", async () => {
+  it("waits for both assessments before the consensus", async () => {
+    mocks.fetchMock.mockResolvedValue([row(1, { qa_q1: "Yes" })]);
+    renderConsensus("u1");
+    expect(await screen.findByText(/opens when both reviewers have finished/)).toBeInTheDocument();
+  });
+
+  it("asks only about disagreements and fills in the agreed answers", async () => {
     mocks.fetchMock.mockResolvedValue([row(1, { qa_q1: "Yes", qa_q2: "Yes" }), row(2, { qa_q1: "No", qa_q2: "Yes" })]);
-    const onUse = renderPanel("u2");
+    mocks.updateMock.mockResolvedValue({});
+    renderConsensus("u2");
 
-    expect(await screen.findByText("1 of 2 agree")).toBeInTheDocument();
-    const differing = document.querySelector('tr[data-differs="true"]') as HTMLElement;
-    expect(differing).toBeInTheDocument();
-    fireEvent.click(differing.querySelectorAll("button")[0]);
-    expect(onUse).toHaveBeenCalledWith("qa_q1", "Yes");
+    expect(await screen.findByText("1 disagreement to decide.")).toBeInTheDocument();
+    expect(document.querySelector("#final-qa_q2-Yes")).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: "Use the answer of reviewer 1" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Save consensus" }));
 
-    const scoreRow = screen.getByTestId("qa-score-row");
-    expect(scoreRow).toHaveTextContent("2 / 10");
-    expect(scoreRow).toHaveTextContent("1 / 10");
-    expect(scoreRow).toHaveTextContent("0 / 10");
+    await waitFor(() => expect(mocks.updateMock).toHaveBeenCalled());
+    expect(mocks.updateMock.mock.calls[0][1]).toMatchObject({ qa_q1: "Yes", qa_q2: "Yes" });
   });
 
   it("explains how to get a reviewer number when none is assigned", async () => {

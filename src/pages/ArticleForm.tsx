@@ -19,6 +19,7 @@ import {
   FUNCTIONAL_TESTS, SETTINGS, PROSTHESIS_LEVELS,
   FEEDBACK_MODALITIES, GROWTH_ACCOMMODATIONS,
   STATISTICAL_TESTS_PERFORMED, HAS_PEDIATRIC_PARTICIPANTS,
+  withStoredValues,
 } from "@/lib/constants";
 import { useResearchQuestionOptions } from "@/hooks/useProtocolData";
 import SourceDatabaseSelect from "@/components/article/SourceDatabaseSelect";
@@ -292,7 +293,7 @@ const ArticleForm = () => {
               </div>
               <Field label="Degrees of Freedom / Main Functions" value={form.dof} onChange={(v) => set("dof", v)} placeholder='e.g., "1 DOF - open/close; 3 grasp patterns"' />
               <MultiCheck label="Control Strategy" options={CONTROL_STRATEGIES} selected={form.control_strategy || []} onToggle={(v) => toggleArray("control_strategy", v)} />
-              <MultiCheck label="Sensors Used" options={SENSORS} selected={form.sensors || []} onToggle={(v) => toggleArray("sensors", v)} />
+              <MultiCheck label="Additional sensors combined with EMG" options={SENSORS} selected={form.sensors || []} onToggle={(v) => toggleArray("sensors", v)} />
               <MultiCheck label="Feedback Modalities" options={FEEDBACK_MODALITIES} selected={form.feedback_modalities || []} onToggle={(v) => toggleArray("feedback_modalities", v)} />
               <Field label="Manufacturing Method" value={form.manufacturing_method} onChange={(v) => set("manufacturing_method", v)} placeholder='Write "Not Reported" if omitted' />
               <RadioField label="Growth Accommodation / Adjustability" value={form.growth_accommodation} options={GROWTH_ACCOMMODATIONS} onChange={(v) => set("growth_accommodation", v)} />
@@ -395,7 +396,7 @@ function MultiCheck({ label, options, selected, onToggle }: { label: string; opt
     <div className="space-y-2">
       <Label>{label}</Label>
       <div className="flex flex-wrap gap-3">
-        {options.map((o) => (
+        {withStoredValues(options, selected).map((o) => (
           <label key={o} className="flex cursor-pointer items-center gap-2 text-sm">
             <Checkbox checked={selected.includes(o)} onCheckedChange={() => onToggle(o)} />
             {o}

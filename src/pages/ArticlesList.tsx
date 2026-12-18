@@ -11,6 +11,7 @@ import {
   type ArticleListSort,
   type ArticleListStatus,
 } from "@/lib/articles";
+import { chartingProgress } from "@/lib/charting-progress";
 import { articleKeys } from "@/lib/article-query-keys";
 import {
   executeArticlesExcelImport,
@@ -31,6 +32,9 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import ConfirmDeleteDialog from "@/components/ConfirmDeleteDialog";
 import { PlusCircle, Pencil, Trash2, FileText, Download, CheckCircle, RefreshCw, Upload } from "lucide-react";
 import { toast } from "sonner";
 import ListPagination from "@/components/layout/ListPagination";
@@ -52,7 +56,7 @@ const STATUS_FILTERS: Array<{ key: ArticleListStatus; label: string }> = [
   { key: "pending", label: "Pending" },
   { key: "draft", label: "Draft" },
 ];
-const qaOptions = ["all", "0", "0.5", "1", "1.5", "2", "2.5", "3", "3.5", "4", "4.5", "5", "5.5", "6", "6.5", "7", "7.5", "8", "8.5", "9", "9.5", "10"];
+const qaOptions = ["all", "0", "10", "20", "30", "40", "50", "60", "70", "80", "90", "100"];
 
 type VerificationFilterKey = VerificationKey;
 
@@ -74,7 +78,7 @@ function parsePositiveInt(value: string | null, fallback = 1): number {
 }
 
 function parseSort(value: string | null): ArticleListSort {
-  if (value === "year_desc" || value === "year_asc" || value === "qa_desc" || value === "qa_asc") return value;
+  if (value === "year_desc" || value === "year_asc" || value === "qa_desc" || value === "qa_asc" || value === "data_desc" || value === "data_asc") return value;
   return "recent_desc";
 }
 
@@ -148,6 +152,7 @@ const ArticlesList = () => {
   const [status, setStatus] = useState<ArticleListStatus>(initialStatus);
   const [needsConsensus, setNeedsConsensus] = useState(searchParams.get("needs_consensus") === "1");
   const [verificationFilters, setVerificationFilters] = useState<Set<VerificationFilterKey>>(initialVerificationFilters);
+  const [showNotIncluded, setShowNotIncluded] = useState(searchParams.get("not_included") === "1");
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(
     initialCountry !== "all" || initialSourceDatabase !== "all" || initialYearFrom !== "all" || initialYearTo !== "all" || initialQaMin !== "all" || initialVerificationFilters.size > 0,
   );
@@ -174,12 +179,13 @@ const ArticlesList = () => {
     const serializedFilters = serializeVerificationFilters(verificationFilters);
     if (serializedFilters) params.set("filters", serializedFilters);
     if (needsConsensus) params.set("needs_consensus", "1");
+    if (showNotIncluded) params.set("not_included", "1");
     if (sort !== "recent_desc") params.set("sort", sort);
 
     if (params.toString() !== searchParams.toString()) {
       setSearchParams(params, { replace: true });
     }
-  }, [country, needsConsensus, page, qaMin, search, searchParams, setSearchParams, sort, sourceDatabase, status, verificationFilters, yearFrom, yearTo]);
+  }, [country, needsConsensus, page, qaMin, search, searchParams, setSearchParams, showNotIncluded, sort, sourceDatabase, status, verificationFilters, yearFrom, yearTo]);
 
   const queryParams = useMemo(() => {
     const yearFromNumber = yearFrom === "all" ? null : Number(yearFrom);
@@ -199,8 +205,9 @@ const ArticlesList = () => {
       needsConsensus,
       verificationFilters: Array.from(verificationFilters),
       sort,
+      showNotIncluded,
     };
-  }, [country, needsConsensus, page, qaMin, search, sort, sourceDatabase, status, verificationFilters, yearFrom, yearTo]);
+  }, [country, needsConsensus, page, qaMin, search, showNotIncluded, sort, sourceDatabase, status, verificationFilters, yearFrom, yearTo]);
 
   const { data, isLoading } = useQuery({
     queryKey: articleKeys.page(userId, queryParams),
@@ -224,17 +231,22 @@ const ArticlesList = () => {
     }
   }, [page, totalPages]);
 
+  const visibleOptions = useMemo(
+    () => (showNotIncluded ? filterOptions : filterOptions.filter((a) => a.included)),
+    [filterOptions, showNotIncluded],
+  );
+
   const sourceDatabaseOptions = useMemo(() => {
-    return Array.from(new Set(filterOptions.map((a) => a.source_database).filter(Boolean) as string[])).sort((a, b) => a.localeCompare(b));
-  }, [filterOptions]);
+    return Array.from(new Set(visibleOptions.map((a) => a.source_database).filter(Boolean) as string[])).sort((a, b) => a.localeCompare(b));
+  }, [visibleOptions]);
 
   const countryOptions = useMemo(() => {
-    return Array.from(new Set(filterOptions.map((a) => a.country).filter(Boolean) as string[])).sort((a, b) => a.localeCompare(b));
-  }, [filterOptions]);
+    return Array.from(new Set(visibleOptions.map((a) => a.country).filter(Boolean) as string[])).sort((a, b) => a.localeCompare(b));
+  }, [visibleOptions]);
 
   const yearOptions = useMemo(() => {
-    return Array.from(new Set(filterOptions.map((a) => a.year).filter((year): year is number => year != null))).sort((a, b) => b - a);
-  }, [filterOptions]);
+    return Array.from(new Set(visibleOptions.map((a) => a.year).filter((year): year is number => year != null))).sort((a, b) => b - a);
+  }, [visibleOptions]);
 
   const hasAnyArticles = totalCount > 0;
   const advancedFiltersCount = (country !== "all" ? 1 : 0)
@@ -461,6 +473,8 @@ const ArticlesList = () => {
               <SelectItem value="year_asc">Sort: Year (Oldest)</SelectItem>
               <SelectItem value="qa_desc">Sort: QA (Highest)</SelectItem>
               <SelectItem value="qa_asc">Sort: QA (Lowest)</SelectItem>
+              <SelectItem value="data_desc">Sort: Data (Most filled)</SelectItem>
+              <SelectItem value="data_asc">Sort: Data (Least filled)</SelectItem>
             </SelectContent>
           </Select>
         )}
@@ -527,12 +541,23 @@ const ArticlesList = () => {
               <SelectTrigger className={FILTER_SELECT_CLASS}><SelectValue placeholder="QA Min" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">QA Min: Any</SelectItem>
-                {qaOptions.filter((value) => value !== "all").map((value) => <SelectItem key={`qa-min-${value}`} value={value}>QA Min: {value}</SelectItem>)}
+                {qaOptions.filter((value) => value !== "all").map((value) => <SelectItem key={`qa-min-${value}`} value={value}>QA Min: {value}%</SelectItem>)}
               </SelectContent>
             </Select>
           </>
         )}
       />
+
+      <div className="flex items-center gap-2">
+        <Switch
+          id="show-not-included"
+          checked={showNotIncluded}
+          onCheckedChange={(checked) => { setShowNotIncluded(checked); setPage(1); }}
+        />
+        <Label htmlFor="show-not-included" className="text-sm text-muted-foreground">
+          Show articles not included in Study Selection
+        </Label>
+      </div>
 
       {isLoading ? (
         <PageState title="Loading articles..." description="Please wait while we fetch your records." />
@@ -710,6 +735,7 @@ function ArticleRow({
               <span className="max-w-full truncate text-base font-semibold text-foreground" title={studyId}>{studyId}</span>
               {article.year ? <Badge variant="secondary" className="text-[11px]">{article.year}</Badge> : null}
               {article.is_draft ? <StatusBadge tone="draft">Draft</StatusBadge> : null}
+              {article.included === false ? <Badge variant="outline" className="text-[11px]">Not included</Badge> : null}
               {!article.is_draft ? (
                 verified ? <StatusBadge tone="verified">Verified</StatusBadge> : <StatusBadge tone="pending">Pending</StatusBadge>
               ) : null}
@@ -719,14 +745,18 @@ function ArticleRow({
               {article.title || "Untitled"}
             </p>
 
+            <p className="text-sm text-muted-foreground">{metaLine || "No metadata"}</p>
+
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-muted-foreground">{metaLine || "No metadata"}</span>
-              {article.qa_score != null ? <Badge variant="secondary" className="text-[11px] font-mono">QA: {article.qa_score}/10</Badge> : null}
+              {article.qa_score != null ? <Badge variant="secondary" className="text-[11px] font-mono">QA: {article.qa_score}%</Badge> : null}
               {qaStatusOf(article.qa_consensus_status) !== "not_assessed" ? (
                 <StatusBadge tone={qaStatusTone(qaStatusOf(article.qa_consensus_status))}>
                   {QA_STATUS_LABELS[qaStatusOf(article.qa_consensus_status)]}
                 </StatusBadge>
               ) : null}
+              <Badge variant="outline" className="text-[11px] font-mono">
+                Data: {chartingProgress(article).filled}/{chartingProgress(article).total}
+              </Badge>
               <Badge variant="outline" className="text-[11px]">
                 {verificationProgress}/4 checks
               </Badge>
@@ -747,9 +777,15 @@ function ArticleRow({
                 <Pencil className="h-4 w-4" />
               </Link>
             </Button>
-            <Button variant="ghost" size="icon" aria-label={`Delete article ${studyId}`} onClick={() => onDelete(article.id)}>
-              <Trash2 className="h-4 w-4 text-destructive" />
-            </Button>
+            <ConfirmDeleteDialog
+              title={`Delete article ${studyId}?`}
+              description="The article and its data are deleted. You have a few seconds to undo."
+              onConfirm={() => onDelete(article.id)}
+            >
+              <Button variant="ghost" size="icon" aria-label={`Delete article ${studyId}`}>
+                <Trash2 className="h-4 w-4 text-destructive" />
+              </Button>
+            </ConfirmDeleteDialog>
           </div>
         </div>
       </CardContent>

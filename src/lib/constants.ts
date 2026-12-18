@@ -51,29 +51,29 @@ export const CONTROL_STRATEGIES = [
   "Direct EMG (2 sites)",
   "Pattern recognition",
   "Proportional control",
-  "Switch control",
   "Hybrid control",
-  "Not reported",
-  "Not applicable (e.g., passive/cosmetic prosthesis)",
   "Other",
+  "Not reported",
 ];
 
 export const SENSORS = [
-  "Surface EMG",
+  "None",
+  "Force myography",
+  "Optical",
+  "Ultrasound",
   "Force / pressure sensor",
   "IMU / motion sensor",
-  "Not reported",
-  "Not applicable",
   "Other",
+  "Not reported",
 ];
 
 export const FEEDBACK_MODALITIES = [
   "Visual",
   "Auditory",
   "Vibrotactile",
-  "None / Not applicable",
-  "Not reported",
+  "None",
   "Other",
+  "Not reported",
 ];
 
 export const GROWTH_ACCOMMODATIONS = [
@@ -92,7 +92,7 @@ export const SETTINGS = [
   "Home use",
   "School / community",
   "Not reported",
-  "Not applicable (No testing performed)",
+  "Not applicable (no testing)",
 ];
 
 export const FUNCTIONAL_TESTS = [
@@ -102,7 +102,7 @@ export const FUNCTIONAL_TESTS = [
   "QUEST",
   "TAPES",
   "ACMC",
-  "None / Not applicable",
+  "None",
   "Other",
 ];
 
@@ -131,3 +131,26 @@ export const RESEARCH_QUESTIONS = [
 export const ALL_RESEARCH_QUESTIONS = [
   ...RESEARCH_QUESTIONS,
 ];
+
+export const PEDIATRIC_LEVELS = ["L1", "L2"];
+
+export const SAMPLE_COMPOSITIONS = [
+  "Pediatric only",
+  "Mixed pediatric and adult, with identifiable pediatric data",
+  "Typically developing children without limb absence",
+  "Adult only (L2)",
+  "No human participants (L2)",
+  "Not reported / unclear",
+];
+
+export const EVALUATION_TYPES = [
+  "Bench test",
+  "Virtual control task",
+  "Pediatric device use",
+  "Clinical evaluation",
+];
+
+// Stored values that are no longer (or never were) in the list stay visible, so they can be reviewed.
+export function withStoredValues(options: string[], stored: string[]): string[] {
+  return [...options, ...stored.filter((value) => value && !options.includes(value))];
+}

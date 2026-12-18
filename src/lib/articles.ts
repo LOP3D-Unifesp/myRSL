@@ -13,34 +13,15 @@ const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?
 export type Article = Database["public"]["Tables"]["articles"]["Row"];
 export type ArticleInsert = Omit<Article, "id" | "created_at" | "updated_at">;
 
-export type ArticleListItem = Pick<
-  Article,
-  | "id"
-  | "title"
-  | "author"
-  | "first_author"
-  | "study_id"
-  | "source_database"
-  | "qa_consensus_status"
-  | "country"
-  | "prosthesis_name"
-  | "year"
-  | "is_draft"
-  | "created_at"
-  | "updated_at"
-  | "verify_peer1"
-  | "verify_peer2"
-  | "verify_qa3"
-  | "verify_qa4"
-  | "qa_score"
->;
+// The whole row: the list also counts the charted fields.
+export type ArticleListItem = Article;
 
 export type VerificationListItem = Pick<
   Article,
   "id" | "title" | "author" | "year" | "country" | "verify_peer1" | "verify_peer2" | "verify_qa3" | "verify_qa4" | "qa_score"
 >;
 
-export type ArticleListSort = "recent_desc" | "year_desc" | "year_asc" | "qa_desc" | "qa_asc";
+export type ArticleListSort = "recent_desc" | "year_desc" | "year_asc" | "qa_desc" | "qa_asc" | "data_desc" | "data_asc";
 export type ArticleListStatus = "all" | "verified" | "pending" | "draft";
 export type ArticleListVerificationFilter = VerificationKey;
 
@@ -59,6 +40,7 @@ export type FetchArticlesPageParams = {
   needsConsensus?: boolean;
   verificationFilters?: ArticleListVerificationFilter[];
   sort?: ArticleListSort;
+  showNotIncluded?: boolean;
 };
 
 export type DoiSyncReviewField = "doi" | "title" | "year" | "author" | "first_author" | "last_author" | "abstract";
@@ -123,8 +105,11 @@ export function inActiveReview<T>(query: T): T {
   return reviewId ? ((query as unknown as { eq: (column: string, value: string) => T }).eq("review_id", reviewId)) : query;
 }
 
+// Lists and analytics show only the studies included in Study Selection.
 export async function fetchArticles() {
-  const { data, error } = await inActiveReview(supabase.from("articles").select("*")).order("created_at", { ascending: false });
+  const { data, error } = await inActiveReview(supabase.from("articles").select("*"))
+    .eq("included", true)
+    .order("created_at", { ascending: false });
   if (error) throw error;
   return data as Article[];
 }
@@ -282,16 +267,16 @@ export async function fetchArticleSummaries() {
   const { data, error } = await inActiveReview(
     supabase
       .from("articles")
-      .select("id,title,author,first_author,study_id,source_database,qa_consensus_status,country,prosthesis_name,year,is_draft,created_at,updated_at,verify_peer1,verify_peer2,verify_qa3,verify_qa4"),
+      .select("id,title,author,first_author,study_id,source_database,qa_consensus_status,country,prosthesis_name,year,is_draft,included,created_at,updated_at,verify_peer1,verify_peer2,verify_qa3,verify_qa4"),
   ).order("created_at", { ascending: false });
   if (error) throw error;
   return data as ArticleListItem[];
 }
 
-export type ArticleFilterOption = Pick<Article, "id" | "country" | "year" | "source_database">;
+export type ArticleFilterOption = Pick<Article, "id" | "country" | "year" | "source_database" | "included">;
 
 export async function fetchFilterOptions(): Promise<ArticleFilterOption[]> {
-  const { data, error } = await inActiveReview(supabase.from("articles").select("id,country,year,source_database")).order("created_at", { ascending: false });
+  const { data, error } = await inActiveReview(supabase.from("articles").select("id,country,year,source_database,included")).order("created_at", { ascending: false });
   if (error) throw error;
   return data as ArticleFilterOption[];
 }
@@ -299,7 +284,7 @@ export async function fetchFilterOptions(): Promise<ArticleFilterOption[]> {
 export async function fetchVerificationSummaries() {
   const { data, error } = await inActiveReview(
     supabase.from("articles").select("id,title,author,year,country,verify_peer1,verify_peer2,verify_qa3,verify_qa4,qa_score"),
-  ).order("created_at", { ascending: false });
+  ).eq("included", true).order("created_at", { ascending: false });
   if (error) throw error;
   return data as VerificationListItem[];
 }
@@ -319,6 +304,7 @@ export async function fetchArticlesPage(params: FetchArticlesPageParams) {
     needsConsensus = false,
     verificationFilters = [],
     sort = "recent_desc",
+    showNotIncluded = false,
   } = params;
 
   const from = (page - 1) * pageSize;
@@ -326,8 +312,10 @@ export async function fetchArticlesPage(params: FetchArticlesPageParams) {
   let query = inActiveReview(
     supabase
       .from("articles")
-      .select("id,title,author,first_author,study_id,source_database,qa_consensus_status,country,prosthesis_name,year,is_draft,created_at,updated_at,verify_peer1,verify_peer2,verify_qa3,verify_qa4,qa_score", { count: "exact" }),
+      .select("*", { count: "exact" }),
   ).range(from, to);
+
+  if (!showNotIncluded) query = query.eq("included", true);
 
   const term = search.trim();
   if (term) {
@@ -386,6 +374,8 @@ export async function fetchArticlesPage(params: FetchArticlesPageParams) {
     query = query.order("year", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false });
   } else if (sort === "year_asc") {
     query = query.order("year", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false });
+  } else if (sort === "data_desc" || sort === "data_asc") {
+    query = query.order("charting_percent", { ascending: sort === "data_asc" }).order("created_at", { ascending: false });
   } else if (sort === "qa_desc") {
     query = query.order("qa_score", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false });
   } else if (sort === "qa_asc") {
@@ -430,4 +420,11 @@ export async function updateArticle(id: string, article: Partial<ArticleInsert>)
 export async function deleteArticle(id: string) {
   const { error } = await supabase.from("articles").delete().eq("id", id);
   if (error) throw error;
+}
+
+// Studies a report can be linked to (same cohort or device).
+export async function fetchReportOptions() {
+  const { data, error } = await inActiveReview(supabase.from("articles").select("id,study_id,title")).order("study_id");
+  if (error) throw error;
+  return data ?? [];
 }

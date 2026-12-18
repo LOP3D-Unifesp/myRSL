@@ -25,7 +25,7 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 const ArticlesList = lazy(() => import("./pages/ArticlesList"));
 const ArticleForm = lazy(() => import("./pages/ArticleForm"));
 const ArticleDetail = lazy(() => import("./pages/ArticleDetail"));
-const Screening = lazy(() => import("./pages/Screening"));
+const Screening = lazy(() => import("./pages/ScreeningRoute"));
 const Protocol = lazy(() => import("./pages/Protocol"));
 const Analytics = lazy(() => import("./pages/Analytics"));
 const DoiConflictReview = lazy(() => import("./pages/DoiConflictReview"));

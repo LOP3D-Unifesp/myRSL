@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ExternalLink, FilePlus2 } from "lucide-react";
 import { StatusBadge } from "@/components/article/StatusBadge";
@@ -23,7 +23,7 @@ const NO_CRITERION = "__none__";
 const STATUS_TONE: Record<ScreeningStatus, "accepted" | "rejected" | "draft" | "pending"> = {
   accepted: "accepted",
   rejected: "rejected",
-  duplicate: "draft",
+  duplicate: "rejected",
   unclassified: "pending",
 };
 
@@ -43,10 +43,18 @@ type Props = {
   onSelectedChange: (checked: boolean) => void;
   onSave: (id: string, decision: ScreeningDecision) => Promise<void>;
   onCreateArticle: () => void;
+  // Dual screening replaces the single decision block with its own.
+  decisionArea?: ReactNode;
+  statusBadge?: ReactNode;
+  // For a duplicate: the copy that stayed, and how to go to it.
+  keptCopy?: ScreeningRecord | null;
+  onShowKept?: (kept: ScreeningRecord) => void;
 };
 
 // Full record card: everything needed to decide is visible and the decision is saved in place.
-const ScreeningRecordCard = ({ record, criteria, selected, onSelectedChange, onSave, onCreateArticle }: Props) => {
+const ScreeningRecordCard = ({ record, criteria, selected, onSelectedChange, onSave, onCreateArticle, decisionArea, statusBadge, keptCopy, onShowKept }: Props) => {
+  // Exports separate keywords with commas or semicolons; PubMed marks major ones with "*".
+  const keywords = Array.from(new Set((record.keywords ?? "").split(/[;,]/).map((item) => item.replace(/\*/g, "").trim()).filter(Boolean)));
   const savedStatus = isScreeningStatus(record.status) ? record.status : "unclassified";
   const [status, setStatus] = useState<ScreeningStatus>(savedStatus);
   const [criterion, setCriterion] = useState(record.criterion_code ?? NO_CRITERION);
@@ -70,7 +78,6 @@ const ScreeningRecordCard = ({ record, criteria, selected, onSelectedChange, onS
   const savedCriterion = criteria.find((item) => item.code === record.criterion_code) ?? null;
   const abstract = record.abstract ?? "";
   const longAbstract = abstract.length > ABSTRACT_CLAMP_CHARS;
-  const meta = [record.journal, record.year].filter(Boolean).join(" · ");
   const typeLabel = record.document_type ? documentCategoryLabel(record.document_type) : null;
 
   const save = async () => {
@@ -99,10 +106,20 @@ const ScreeningRecordCard = ({ record, criteria, selected, onSelectedChange, onS
             onCheckedChange={(checked) => onSelectedChange(checked === true)}
           />
           <div className="min-w-0 flex-1 space-y-2">
+            {/* Above the title, so it stays in the same place whatever the title length. */}
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-lg font-semibold leading-snug text-foreground">{record.title ?? "(no title)"}</h3>
-              <StatusBadge tone={STATUS_TONE[savedStatus]}>{SCREENING_STATUS_LABELS[savedStatus]}</StatusBadge>
+              {statusBadge ?? <StatusBadge tone={STATUS_TONE[savedStatus]}>{SCREENING_STATUS_LABELS[savedStatus]}</StatusBadge>}
             </div>
+            <h3 className="text-lg font-semibold leading-snug text-foreground">{record.title ?? "(no title)"}</h3>
+            {keptCopy ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/30 px-3 py-2 text-sm">
+                <p>
+                  <span className="font-semibold">Kept copy:</span> {keptCopy.source_database ?? "-"}
+                  {keptCopy.year ? ` · ${keptCopy.year}` : ""} — {keptCopy.title}
+                </p>
+                <Button size="sm" variant="outline" onClick={() => onShowKept?.(keptCopy)}>Go to kept copy</Button>
+              </div>
+            ) : null}
             {savedCriterion ? (
               <p className="rounded-md border border-border/60 bg-muted/30 px-3 py-2 text-sm">
                 <span className="font-semibold">{savedStatus === "accepted" ? "Inclusion" : "Exclusion"} criterion {savedCriterion.code}:</span>{" "}
@@ -112,8 +129,9 @@ const ScreeningRecordCard = ({ record, criteria, selected, onSelectedChange, onS
               <p className="text-sm text-muted-foreground">Criterion {record.criterion_code}</p>
             ) : null}
             {record.authors ? <p className="text-base text-foreground/90">{record.authors}</p> : null}
+            {record.journal ? <p className="text-sm text-muted-foreground">{record.journal}</p> : null}
             <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              {meta ? <span>{meta}</span> : null}
+              {record.year ? <span>{record.year}</span> : null}
               {typeLabel ? (
                 <Badge variant="secondary" className="text-xs" title={`Type in the file: ${record.document_type}`}>{typeLabel}</Badge>
               ) : null}
@@ -148,11 +166,10 @@ const ScreeningRecordCard = ({ record, criteria, selected, onSelectedChange, onS
         </div>
 
         <div className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3">
-          {record.keywords ? <p className="text-sm"><span className="font-medium">Keywords:</span> {record.keywords}</p> : null}
-          <p className="text-sm font-medium">Abstract</p>
+          <p className="text-lg font-bold">Abstract</p>
           {abstract ? (
             <>
-              <p className="whitespace-pre-line text-base leading-relaxed">
+              <p lang="en" className="hyphens-auto whitespace-pre-line text-justify text-base leading-relaxed">
                 {expanded || !longAbstract ? abstract : `${abstract.slice(0, ABSTRACT_CLAMP_CHARS).trimEnd()}…`}
               </p>
               {longAbstract ? (
@@ -164,8 +181,19 @@ const ScreeningRecordCard = ({ record, criteria, selected, onSelectedChange, onS
           ) : (
             <p className="text-base text-muted-foreground">No abstract available for this record.</p>
           )}
+          {keywords.length > 0 ? (
+            <div className="space-y-2 pt-2">
+              <p className="text-lg font-bold">Keywords</p>
+              <ul className="flex flex-wrap gap-2">
+                {keywords.map((keyword) => (
+                  <li key={keyword} className="rounded-full border border-border/70 bg-background px-3 py-1 text-sm">{keyword}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </div>
 
+        {decisionArea !== undefined ? decisionArea : (
         <div className="space-y-3 border-t pt-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="px-1 text-sm font-medium text-muted-foreground">Decision</span>
@@ -195,7 +223,7 @@ const ScreeningRecordCard = ({ record, criteria, selected, onSelectedChange, onS
                 >
                   <SelectValue placeholder="Select a criterion" />
                 </SelectTrigger>
-                <SelectContent className="max-w-[min(42rem,92vw)]">
+                <SelectContent className="max-w-[var(--radix-select-trigger-width)]">
                   <SelectItem value={NO_CRITERION} className="items-start whitespace-normal py-2 leading-snug">Not specified</SelectItem>
                   {options.map((item) => (
                     <SelectItem key={item.code} value={item.code} className="items-start whitespace-normal py-2 leading-snug">
@@ -210,7 +238,7 @@ const ScreeningRecordCard = ({ record, criteria, selected, onSelectedChange, onS
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <Textarea
               rows={1}
-              className="min-h-10 flex-1"
+              className="min-h-10 max-h-60 flex-1 [field-sizing:content]"
               placeholder="Comments (optional)"
               aria-label="Comments"
               value={comments}
@@ -219,6 +247,7 @@ const ScreeningRecordCard = ({ record, criteria, selected, onSelectedChange, onS
             <Button onClick={save} disabled={!dirty || saving}>{saving ? "Saving..." : "Save decision"}</Button>
           </div>
         </div>
+        )}
       </CardContent>
     </Card>
   );

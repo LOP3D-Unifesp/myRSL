@@ -129,6 +129,7 @@ describe("Protocol page", () => {
     await waitFor(() => expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument());
 
     fireEvent.click(screen.getByRole("button", { name: "Remove Inclusion criteria 1" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
     expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
   });
 

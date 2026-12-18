@@ -42,6 +42,11 @@ const EXPORT_COLUMNS: ExportColumn[] = [
   { key: "control_strategy", header: "control_strategy" },
   { key: "sensors", header: "sensors" },
   { key: "sensors_used", header: "sensors_used" },
+  { key: "pediatric_level", header: "pediatric_level" },
+  { key: "sample_composition", header: "sample_composition" },
+  { key: "evaluation_type", header: "evaluation_type" },
+  { key: "adverse_events", header: "adverse_events" },
+  { key: "linked_report_id", header: "linked_report_id" },
   { key: "technical_innovation", header: "technical_innovation" },
   { key: "feedback_modalities", header: "feedback_modalities" },
   { key: "feedback_modalities_text", header: "feedback_modalities_text" },
@@ -72,6 +77,7 @@ const EXPORT_COLUMNS: ExportColumn[] = [
   { key: "qa_q9", header: "qa_q9" },
   { key: "qa_q10", header: "qa_q10" },
   { key: "qa_score", header: "qa_score" },
+  { key: "qa_notes", header: "qa_notes" },
   { key: "q1", header: "q1" },
   { key: "q2", header: "q2" },
   { key: "q3", header: "q3" },
@@ -93,6 +99,7 @@ function deriveFirstAuthorFromAuthors(authors: string | null): string {
 function normalizeValue(value: ArticleRow[keyof ArticleRow]): string | number | boolean {
   if (Array.isArray(value)) return value.join("; ");
   if (value == null) return "";
+  if (typeof value === "object") return Object.keys(value).length ? JSON.stringify(value) : "";
   return value;
 }
 

@@ -17,11 +17,13 @@ const DuplicatesDialog = ({ open, groups, onOpenChange, onApply }: Props) => {
   const [keepOverrides, setKeepOverrides] = useState<Record<string, string>>({});
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
 
   useEffect(() => {
     if (open) {
       setKeepOverrides({});
       setSkipped(new Set());
+      setReviewing(false);
     }
   }, [open]);
 
@@ -67,12 +69,23 @@ const DuplicatesDialog = ({ open, groups, onOpenChange, onApply }: Props) => {
           <DialogDescription>
             {groups.length === 0
               ? "No duplicates found."
-              : `${groups.length} groups of records that look like the same paper (same DOI, or same title and year). Pick the record to keep in each group; the others are marked as duplicate.`}
+              : `${groups.length} ${groups.length === 1 ? "paper appears" : "papers appear"} more than once (same DOI, or same title and year). One copy of each stays in the list; ${targets.length} extra ${targets.length === 1 ? "copy" : "copies"} will be marked as duplicate.`}
           </DialogDescription>
         </DialogHeader>
 
+        {groups.length > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button onClick={apply} disabled={saving || targets.length === 0}>
+              {saving ? "Applying..." : `Mark ${targets.length} extra ${targets.length === 1 ? "copy" : "copies"} as duplicate`}
+            </Button>
+            <Button variant="link" aria-expanded={reviewing} onClick={() => setReviewing((value) => !value)}>
+              {reviewing ? "Hide the list" : "Review one by one"}
+            </Button>
+          </div>
+        ) : null}
+
         <div className="space-y-3">
-          {groups.map((group) => {
+          {(reviewing ? groups : []).map((group) => {
             const keepId = keepOverrides[group.key] ?? group.keepId;
             const included = !skipped.has(group.key);
             return (
@@ -118,9 +131,6 @@ const DuplicatesDialog = ({ open, groups, onOpenChange, onApply }: Props) => {
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Close</Button>
-          <Button onClick={apply} disabled={saving || targets.length === 0}>
-            {saving ? "Applying..." : `Mark ${targets.length} as duplicate`}
-          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

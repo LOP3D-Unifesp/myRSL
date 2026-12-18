@@ -15,6 +15,9 @@ export const protocolKeys = {
 
 export const screeningKeys = {
   records: (userId: string | null | undefined) => ["screening-records", userId ?? "no-user"] as const,
+  decisions: (userId: string | null | undefined) => ["screening-decisions", userId ?? "no-user"] as const,
+  resolutions: (userId: string | null | undefined) => ["screening-resolutions", userId ?? "no-user"] as const,
+  consensus: (userId: string | null | undefined) => ["calibration-consensus", userId ?? "no-user"] as const,
 };
 
 export const articleKeys = {

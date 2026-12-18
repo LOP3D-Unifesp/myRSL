@@ -16,6 +16,7 @@ import { buildFrequency, buildFrequencyFromNested, topNWithOthers } from "@/lib/
 import { cn } from "@/lib/utils";
 import { ChartCard } from "@/components/analytics/ChartCard";
 import PrismaFlow from "@/components/analytics/PrismaFlow";
+import DualFlow from "@/components/screening/DualFlow";
 import { buildPrismaCounts, fetchScreeningRecords } from "@/lib/screening";
 import { fetchProtocolCriteria } from "@/lib/protocol";
 import { protocolKeys } from "@/lib/article-query-keys";
@@ -280,7 +281,11 @@ const Analytics = () => {
             <AccordionItem value={ANALYTICS_SECTIONS.prisma}>
               <AccordionTrigger className="text-base font-semibold">PRISMA flow</AccordionTrigger>
               <AccordionContent>
-                <PrismaFlow counts={prismaCounts} />
+                {screeningRecords.some((record) => record.ta_outcome) ? (
+                  <DualFlow records={screeningRecords} criteria={protocolCriteria} />
+                ) : (
+                  <PrismaFlow counts={prismaCounts} />
+                )}
               </AccordionContent>
             </AccordionItem>
 

@@ -4,7 +4,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 
-SELECT plan(29);
+SELECT plan(34);
 
 INSERT INTO auth.users (id, instance_id, aud, role, email)
 SELECT id::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', email
@@ -123,10 +123,34 @@ SELECT throws_ok(
 SELECT is(draw_calibration_sample('aaaaaaaa-0000-0000-0000-000000000000', 50), 1, 'first calibration batch');
 SELECT is((SELECT count(*)::int FROM screening_records WHERE calibration_batch = 1), 1,
   'only unscreened, non-duplicate records are sampled');
+SELECT discard_calibration_samples('aaaaaaaa-0000-0000-0000-000000000000');
+SELECT is(draw_calibration_sample('aaaaaaaa-0000-0000-0000-000000000000', 50), 1,
+  'a sample can be discarded and drawn again');
 SELECT pg_temp.decide(5, 'calibration', 'exclude');
 SELECT pg_temp.act_as(2);
 SELECT pg_temp.decide(5, 'calibration', 'exclude');
 SELECT is(pg_temp.result(5), 'unclassified', 'calibration does not decide anything');
+
+-- Criteria on votes
+SELECT pg_temp.act_as(1);
+RESET ROLE;
+INSERT INTO screening_records (id, review_id, title)
+VALUES ('bbbbbbbb-0000-0000-0000-000000000006', 'aaaaaaaa-0000-0000-0000-000000000000', 'Record 6');
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($$SELECT pg_temp.decide(6, 'title_abstract', 'include', 'EC1')$$,
+  'EC1 is not an inclusion criterion of this review');
+SELECT pg_temp.decide(6, 'title_abstract', 'exclude', 'EC2');
+SELECT pg_temp.act_as(2);
+SELECT pg_temp.decide(6, 'title_abstract', 'exclude', 'EC2');
+SELECT is(pg_temp.result(6), 'rejected/exclude/EC2', 'a shared criterion is kept on the record');
+SELECT pg_temp.act_as(1);
+SELECT pg_temp.decide(5, 'title_abstract', 'include', 'IC1');
+SELECT pg_temp.act_as(2);
+SELECT pg_temp.decide(5, 'title_abstract', 'include');
+SELECT pg_temp.decide(5, 'full_text', 'include', 'IC1', 'L2');
+SELECT pg_temp.act_as(1);
+SELECT pg_temp.decide(5, 'full_text', 'include', NULL, 'L2');
+SELECT is(pg_temp.result(5), 'accepted/advance/include/L2', 'an inclusion criterion never causes a conflict');
 
 -- Protocol and mode locks
 SELECT pg_temp.act_as(1);
@@ -144,6 +168,11 @@ SELECT throws_ok(
   $$UPDATE reviews SET dual_screening = false WHERE id = 'aaaaaaaa-0000-0000-0000-000000000000'$$,
   'Dual screening cannot be turned off after decisions were recorded');
 SELECT ok((SELECT count(*) > 0 FROM screening_decision_log), 'the audit log was written');
+SELECT discard_calibration_samples('aaaaaaaa-0000-0000-0000-000000000000');
+SELECT is(
+  (SELECT count(*)::int FROM screening_decisions WHERE stage = 'calibration')
+    + (SELECT count(*)::int FROM screening_records WHERE calibration_batch IS NOT NULL),
+  0, 'discarding erases the calibration votes and the sample');
 SELECT lives_ok(
   $$DELETE FROM reviews WHERE id = 'aaaaaaaa-0000-0000-0000-000000000000'$$,
   'the owner can still delete the whole review');
