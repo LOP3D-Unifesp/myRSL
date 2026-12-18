@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import ConfirmDeleteDialog from "@/components/ConfirmDeleteDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,15 +43,20 @@ const CriteriaList = ({ title, description, items, codePrefix, onChange }: Props
                 aria-label={`${title} ${index + 1}`}
                 onChange={(e) => onChange(items.map((current, i) => (i === index ? e.target.value : current)))}
               />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={`Remove ${title} ${index + 1}`}
-                onClick={() => onChange(items.filter((_, i) => i !== index))}
+              <ConfirmDeleteDialog
+                title={`Delete ${codePrefix}${index + 1}?`}
+                description="It is only removed for good when you save the protocol."
+                onConfirm={() => onChange(items.filter((_, i) => i !== index))}
               >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Remove ${title} ${index + 1}`}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </ConfirmDeleteDialog>
             </li>
           ))}
         </ol>

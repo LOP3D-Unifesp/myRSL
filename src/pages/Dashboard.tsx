@@ -90,11 +90,13 @@ function getQueueSecondaryText(article: ArticleListItem): string {
 
 const Dashboard = () => {
   const userId = useAuthUserId();
-  const { data: articles = [], isLoading } = useQuery({
+  const { data: summaries = [], isLoading } = useQuery({
     queryKey: articleKeys.all(userId),
     queryFn: fetchArticleSummaries,
     enabled: Boolean(userId),
   });
+  // The summaries also serve study id suggestions, so the filter is applied here.
+  const articles = useMemo(() => summaries.filter((article) => article.included), [summaries]);
 
   const { totalArticles, peer1ReviewedCount, peer2ReviewedCount, pendingVerificationCount } = useMemo(() => {
     const peer1ReviewedCount = articles.filter((a) => !a.is_draft && Boolean(a.verify_peer1)).length;

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import PageHeader from "@/components/layout/PageHeader";
+import PromptsTab from "@/components/protocol/PromptsTab";
 import CriteriaList from "@/components/protocol/CriteriaList";
 import DatabasesTab from "@/components/protocol/DatabasesTab";
 import MembersTab from "@/components/protocol/MembersTab";
@@ -274,6 +275,7 @@ const Protocol = () => {
               <TabsTrigger value="eligibility">Eligibility</TabsTrigger>
               <TabsTrigger value="questions">Questions</TabsTrigger>
               <TabsTrigger value="quality">Quality</TabsTrigger>
+              <TabsTrigger value="prompts">Prompts</TabsTrigger>
               <TabsTrigger value="team">Team</TabsTrigger>
             </TabsList>
 
@@ -308,6 +310,10 @@ const Protocol = () => {
 
             <TabsContent value="quality">
               <QaEditor items={form.qa} onChange={(items) => setForm((f) => ({ ...f, qa: items }))} />
+            </TabsContent>
+
+            <TabsContent value="prompts">
+              <PromptsTab />
             </TabsContent>
 
             <TabsContent value="team">

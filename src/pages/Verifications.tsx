@@ -141,7 +141,7 @@ const Verifications = () => {
                         </Badge>
                       ) : null
                     ))}
-                    {a.qa_score != null ? <Badge variant="secondary" className="text-xs font-mono">QA: {a.qa_score}/10</Badge> : null}
+                    {a.qa_score != null ? <Badge variant="secondary" className="text-xs font-mono">QA: {a.qa_score}%</Badge> : null}
                   </div>
                 </div>
               </Link>

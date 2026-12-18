@@ -1,3 +1,4 @@
+import { formatQAScore } from "@/lib/qa-questions";
 import { Clock3 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -6,8 +7,7 @@ import { QA_STATUS_LABELS, qaStatusOf } from "@/lib/qa-status";
 import type { VerificationKey } from "@/lib/article-verification";
 
 type Props = {
-  qaScore: number;
-  qaTone: string;
+  qaScore: number | null;
   decidedQaItems: number;
   totalQaItems: number;
   consensusStatus: string | null | undefined;
@@ -30,7 +30,7 @@ export function ArticleSummaryStrip(props: Props) {
       <CardContent className="grid gap-5 py-4 lg:grid-cols-12 lg:gap-6">
         <div className="space-y-1 lg:col-span-3">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Final QA score</p>
-          <p className={`text-3xl font-semibold ${props.qaTone}`}>{props.qaScore} / 10</p>
+          <p className="text-3xl font-semibold">{formatQAScore(props.qaScore)}</p>
           <Badge variant="outline" className="text-xs" data-testid="qa-consensus-status">
             {QA_STATUS_LABELS[qaStatusOf(props.consensusStatus)]}
           </Badge>

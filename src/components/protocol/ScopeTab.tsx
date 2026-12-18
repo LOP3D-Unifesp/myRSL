@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { X } from "lucide-react";
+import ConfirmDeleteDialog from "@/components/ConfirmDeleteDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,9 +52,15 @@ const ScopeTab = ({ values, periodError, onChange }: Props) => {
           {values.languages.map((item) => (
             <Badge key={item} variant="secondary" className="gap-1">
               {item}
-              <button type="button" aria-label={`Remove ${item}`} onClick={() => set("languages", values.languages.filter((l) => l !== item))}>
-                <X className="h-3 w-3" />
-              </button>
+              <ConfirmDeleteDialog
+                title={`Delete language ${item}?`}
+                description="It is only removed for good when you save the protocol."
+                onConfirm={() => set("languages", values.languages.filter((l) => l !== item))}
+              >
+                <button type="button" aria-label={`Remove ${item}`}>
+                  <X className="h-3 w-3" />
+                </button>
+              </ConfirmDeleteDialog>
             </Badge>
           ))}
         </div>

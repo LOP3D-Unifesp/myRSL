@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from "lucide-react";
+import ConfirmDeleteDialog from "@/components/ConfirmDeleteDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,9 +53,15 @@ const QuestionsEditor = ({ items, onChange }: Props) => {
             ) : (
               <Button type="button" variant="outline" size="sm" onClick={() => setMain(index)}>Make main</Button>
             )}
-            <Button type="button" variant="ghost" size="icon" aria-label={`Remove question ${item.code}`} onClick={() => onChange(items.filter((_, i) => i !== index))}>
-              <Trash2 className="h-4 w-4" />
-            </Button>
+            <ConfirmDeleteDialog
+              title={`Delete question ${item.code}?`}
+              description="It is only removed for good when you save the protocol."
+              onConfirm={() => onChange(items.filter((_, i) => i !== index))}
+            >
+              <Button type="button" variant="ghost" size="icon" aria-label={`Remove question ${item.code}`}>
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </ConfirmDeleteDialog>
           </div>
           <div className="space-y-2">
             <Label htmlFor={`rq-text-${index}`}>Question</Label>

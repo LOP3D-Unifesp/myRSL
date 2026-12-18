@@ -20,13 +20,14 @@ const ARRAY_FIELDS: Array<keyof ArticleWriteInput> = [
   "setting",
   "functional_tests",
   "research_questions",
+  "evaluation_type",
 ];
 
 const BOOLEAN_FIELDS: Array<keyof ArticleWriteInput> = ["is_draft", "verify_peer1", "verify_peer2", "verify_qa3", "verify_qa4"];
 const INTEGER_FIELDS: Array<keyof ArticleWriteInput> = ["year", "sample_size"];
 const NUMBER_FIELDS: Array<keyof ArticleWriteInput> = ["qa_score"];
 
-const IGNORED_IMPORT_FIELDS = new Set(["id", "user_id", "created_at", "updated_at", "pdf_url"]);
+const IGNORED_IMPORT_FIELDS = new Set(["id", "user_id", "created_at", "updated_at", "pdf_url", "linked_report_id"]);
 
 type ImportInsertPayload = Omit<
   Database["public"]["Tables"]["articles"]["Insert"],
@@ -139,6 +140,14 @@ function parseInteger(value: unknown): number | null | undefined {
   return Number.isInteger(parsed) ? parsed : undefined;
 }
 
+function parseJsonObject(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
 function normalizeRawRow(raw: Record<string, unknown>): Record<string, unknown> {
   const normalized: Record<string, unknown> = {};
 
@@ -168,6 +177,12 @@ function normalizeRawRow(raw: Record<string, unknown>): Record<string, unknown> 
     }
 
     const text = toTrimmedString(value);
+    // Exported as a JSON object; an empty cell leaves the column at its default.
+    if (header === "qa_notes") {
+      if (text) normalized[header] = parseJsonObject(text);
+      continue;
+    }
+
     normalized[header] = text ? text : null;
   }
 

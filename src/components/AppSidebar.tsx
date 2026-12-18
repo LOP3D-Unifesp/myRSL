@@ -26,7 +26,8 @@ const navGroups: NavGroup[] = [
 ];
 
 const AppSidebar = () => {
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
+  const userName = (user?.user_metadata?.full_name as string | undefined) || user?.email?.split("@")[0];
   const location = useLocation();
   const currentTab = new URLSearchParams(location.search).get("tab");
 
@@ -107,6 +108,16 @@ const AppSidebar = () => {
       </nav>
 
       <div className="border-t border-sidebar-border/70 px-2.5 py-3">
+        {user ? (
+          <div className="mb-1 flex items-center gap-3 px-3 py-2" aria-label="Signed in account">
+            <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-primary text-base font-bold uppercase text-sidebar-primary-foreground">
+              {userName?.charAt(0)}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-base font-medium text-sidebar-foreground" title={user.email}>{userName}</p>
+            </div>
+          </div>
+        ) : null}
         <button
           onClick={signOut}
           className="group relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-base text-sidebar-foreground/72 transition-colors hover:bg-sidebar-accent/45 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"

@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Download, FileText, Trash2, Upload } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ChevronDown, Download, FileText, Trash2 } from "lucide-react";
+import ConfirmDeleteDialog from "@/components/ConfirmDeleteDialog";
+import FileDropZone from "@/components/FileDropZone";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -36,7 +38,7 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
   const [saving, setSaving] = useState(false);
   const [lastImportByType, setLastImportByType] = useState<Record<string, number> | null>(null);
   const [sessionImports, setSessionImports] = useState<Array<{ id: string; storagePath: string }>>([]);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; storagePath: string; name: string; deleteRecords: boolean } | null>(null);
 
   const isEditing = Boolean(database?.id);
   const { data: files = [], isLoading: loadingFiles } = useProtocolDatabaseFiles(database?.id ?? null);
@@ -82,10 +84,8 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
     }
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !database?.id) return;
-    e.target.value = "";
+  const handleFile = async (file: File) => {
+    if (!database?.id) return;
     try {
       const result = await importMutation.mutateAsync(file);
       if (!searchedAt) setSearchedAt(new Date(file.lastModified).toISOString().split("T")[0]);
@@ -119,6 +119,19 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
       toast.error(err instanceof Error ? err.message : "Delete failed");
     }
   };
+
+  const cancel = async () => {
+    for (const imp of sessionImports) {
+      await deleteMutation.mutateAsync({ id: imp.id, storagePath: imp.storagePath, deleteRecords: true });
+    }
+    onOpenChange(false);
+  };
+
+  const cancelButton = (
+    <Button variant="outline" disabled={saving} onClick={sessionImports.length === 0 ? () => onOpenChange(false) : undefined}>
+      Cancel
+    </Button>
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -193,23 +206,14 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <Label>Import records from file</Label>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={importMutation.isPending}
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <Upload className="mr-1.5 h-4 w-4" />
-                    {importMutation.isPending ? "Importing…" : "Upload .bib / .nbib / .ris"}
-                  </Button>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
+                  <FileDropZone
                     accept=".bib,.nbib,.ris"
-                    className="hidden"
-                    onChange={handleFileChange}
-                  />
+                    inputLabel="Search export file"
+                    disabled={importMutation.isPending}
+                    onFile={(file) => void handleFile(file)}
+                  >
+                    {importMutation.isPending ? "Importing…" : "Upload .bib / .nbib / .ris"}
+                  </FileDropZone>
                 </div>
                 <p className="text-sm text-muted-foreground">
                   PubMed: Save &gt; Format <span className="font-medium">PubMed</span> (.nbib). Scopus, IEEE and ACM: BibTeX or RIS with abstracts.
@@ -255,13 +259,13 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => void handleDelete(f.id, f.storage_path, false)}>
+                            <DropdownMenuItem onClick={() => setPendingDelete({ id: f.id, storagePath: f.storage_path, name: f.file_name, deleteRecords: false })}>
                               Remove file only
                               <span className="ml-2 text-xs text-muted-foreground">keep screening records</span>
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               className="text-destructive focus:text-destructive"
-                              onClick={() => void handleDelete(f.id, f.storage_path, true)}
+                              onClick={() => setPendingDelete({ id: f.id, storagePath: f.storage_path, name: f.file_name, deleteRecords: true })}
                             >
                               Remove file + unclassified records
                             </DropdownMenuItem>
@@ -283,20 +287,26 @@ const DatabaseDialog = ({ open, database, existingNames, onOpenChange, onSubmit 
         </div>
 
         <DialogFooter>
-          <Button
-            variant="outline"
-            disabled={saving}
-            onClick={async () => {
-              for (const imp of sessionImports) {
-                await deleteMutation.mutateAsync({ id: imp.id, storagePath: imp.storagePath, deleteRecords: true });
-              }
-              onOpenChange(false);
-            }}
-          >
-            Cancel
-          </Button>
+          {sessionImports.length === 0 ? (
+            cancelButton
+          ) : (
+            <ConfirmDeleteDialog
+              title="Delete the files you just imported?"
+              description="Cancelling removes the files imported in this window and their unclassified records."
+              onConfirm={() => void cancel()}
+            >
+              {cancelButton}
+            </ConfirmDeleteDialog>
+          )}
           <Button onClick={submit} disabled={Boolean(error) || saving}>{saving ? "Saving…" : "Save database"}</Button>
         </DialogFooter>
+        <ConfirmDeleteDialog
+          open={pendingDelete !== null}
+          onOpenChange={(next) => { if (!next) setPendingDelete(null); }}
+          title={`Delete ${pendingDelete?.name}?`}
+          description={pendingDelete?.deleteRecords ? "The file and its unclassified screening records are deleted." : "The file is deleted. Its screening records are kept."}
+          onConfirm={() => { if (pendingDelete) void handleDelete(pendingDelete.id, pendingDelete.storagePath, pendingDelete.deleteRecords); }}
+        />
       </DialogContent>
     </Dialog>
   );

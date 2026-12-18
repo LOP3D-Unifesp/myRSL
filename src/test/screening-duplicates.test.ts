@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
-import { findDuplicateGroups, normalizeTitle, pickRecordToKeep } from "@/lib/screening-duplicates";
+import { findDuplicateGroups, normalizeTitle, pickRecordToKeep, findKeptCopy } from "@/lib/screening-duplicates";
 
 const rec = (overrides: Record<string, unknown>) =>
   ({ id: "r", title: "Title", doi: null, year: 2020, status: "unclassified", article_id: null, abstract: null, citation_count: null, source_database: "ACM", ...overrides }) as never;
@@ -47,5 +47,23 @@ describe("pickRecordToKeep", () => {
     expect(pickRecordToKeep([rec({ id: "a", abstract: "x" }), rec({ id: "b", article_id: "art" })]).id).toBe("b");
     expect(pickRecordToKeep([rec({ id: "a", abstract: "x" }), rec({ id: "b", status: "accepted" })]).id).toBe("b");
     expect(pickRecordToKeep([rec({ id: "a" }), rec({ id: "b", abstract: "x", citation_count: 3 })]).id).toBe("b");
+  });
+});
+
+describe("findKeptCopy", () => {
+  const row = (id: string, values: Record<string, unknown>) =>
+    ({ id, status: "unclassified", doi: null, title: "A study", year: 2020, article_id: null, abstract: null, citation_count: null, ...values }) as never;
+
+  it("finds the remaining copy by DOI, or by title and year when a copy has no DOI", () => {
+    const records = [row("dup", { status: "duplicate", doi: "10.1/a" }), row("kept", { doi: "https://doi.org/10.1/A" })];
+    expect(findKeptCopy(records[0], records)).toMatchObject({ id: "kept" });
+
+    const mixed = [row("dup", { status: "duplicate", doi: "10.1/a" }), row("kept", { title: "A Study." })];
+    expect(findKeptCopy(mixed[0], mixed)).toMatchObject({ id: "kept" });
+  });
+
+  it("returns nothing when every copy was marked", () => {
+    const records = [row("a", { status: "duplicate" }), row("b", { status: "duplicate" })];
+    expect(findKeptCopy(records[0], records)).toBeNull();
   });
 });

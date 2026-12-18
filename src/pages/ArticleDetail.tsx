@@ -8,7 +8,7 @@ import { articleKeys } from "@/lib/article-query-keys";
 import { formatCompactAuthors } from "@/lib/article-authors";
 import { useMyReviewerRole, useReviewMemberNames } from "@/hooks/useReviewMemberNames";
 import { useQaQuestions } from "@/hooks/useProtocolData";
-import { QA_QUESTIONS, calculateQAScore, type QAKey } from "@/lib/qa-questions";
+import { QA_QUESTIONS, calculateQAScore, formatQAScore, type QAKey } from "@/lib/qa-questions";
 import { countCompletedVerifications, isFullyVerified, verificationLabelFor, type VerificationKey } from "@/lib/article-verification";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,8 @@ import { toast } from "sonner";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSplitPaneDrag } from "@/hooks/useSplitPaneDrag";
 import ArticleReviewEditorPanel from "@/components/article/ArticleReviewEditorPanel";
+import { chartingProgress } from "@/lib/charting-progress";
+import { QaPanel } from "@/components/article/QaPanel";
 import { ArticleDetailHeader } from "@/components/article/ArticleDetailHeader";
 import { ArticleDetailToolbar } from "@/components/article/ArticleDetailToolbar";
 import { ArticleSummaryStrip } from "@/components/article/ArticleSummaryStrip";
@@ -31,6 +33,9 @@ import { PdfViewerDialog } from "@/components/article/PdfViewerDialog";
 import { useAuthUserId } from "@/contexts/auth-user-id";
 
 type DetailsTab = "overview" | "qa" | "technical";
+type PanelMode = "extraction" | "qa";
+
+const PANEL_TITLES: Record<PanelMode, string> = { extraction: "Data extraction", qa: "Quality assessment" };
 
 const ArticleDetail = () => {
   const userId = useAuthUserId();
@@ -49,10 +54,11 @@ const ArticleDetail = () => {
   const [extracting, setExtracting] = useState(false);
   const [detailsTab, setDetailsTab] = useState<DetailsTab>("overview");
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
-  const [editorOpen, setEditorOpen] = useState(false);
+  const [panel, setPanel] = useState<PanelMode | null>(null);
+  const editorOpen = panel !== null;
   const [editorDirty, setEditorDirty] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
-  const [qaPreviewScore, setQaPreviewScore] = useState<number | null>(null);
+  const [pdfMissing, setPdfMissing] = useState(false);
   const [clockTick, setClockTick] = useState(Date.now());
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -72,12 +78,15 @@ const ArticleDetail = () => {
 
   useEffect(() => {
     let mounted = true;
+    setPdfMissing(false);
     if (!article?.pdf_url) {
       setPdfAccessUrl(null);
       return;
     }
     getPdfAccessUrl(article.pdf_url).then((url) => {
-      if (mounted) setPdfAccessUrl(url);
+      if (!mounted) return;
+      setPdfAccessUrl(url);
+      setPdfMissing(!url);
     });
     return () => {
       mounted = false;
@@ -159,6 +168,8 @@ const ArticleDetail = () => {
     try {
       const payload = { [key]: !article[key] } as Pick<ArticleInsert, VerificationKey>;
       await updateArticle(article.id, payload);
+      // Finishing an assessment makes the other one visible.
+      queryClient.invalidateQueries({ queryKey: ["qa-assessments", article.id] });
       invalidate();
       const stageLabel = verificationLabelFor(key);
       toast.success(`${stageLabel} ${article[key] ? "reverted" : "verified"}.`);
@@ -177,21 +188,19 @@ const ArticleDetail = () => {
     navigate(-1);
   };
 
-  const openEditor = () => {
-    if (editorOpen) return;
-    setLeftPanePercent(58);
-    setEditorOpen(true);
+  const confirmDiscard = () => !editorDirty || window.confirm("You have unsaved changes in the panel. Discard them?");
+
+  const openPanel = (mode: PanelMode) => {
+    if (panel === mode || !confirmDiscard()) return;
+    if (!panel) setLeftPanePercent(58);
+    setEditorDirty(false);
+    setPanel(mode);
   };
 
   const requestCloseEditor = () => {
-    if (!editorDirty) {
-      setEditorOpen(false);
-      return;
-    }
-    const shouldDiscard = window.confirm("You have unsaved changes in the review panel. Close and discard them?");
-    if (shouldDiscard) {
-      setEditorOpen(false);
-    }
+    if (!confirmDiscard()) return;
+    setEditorDirty(false);
+    setPanel(null);
   };
 
   if (isLoading) {
@@ -229,8 +238,7 @@ const ArticleDetail = () => {
   }, {} as Record<QAKey, string | null>);
   const decidedQaItems = QA_QUESTIONS.filter((question) => Boolean(qaAnswers[question.key])).length;
   const persistedQaScore = article.qa_score ?? calculateQAScore(qaAnswers);
-  const qaScore = qaPreviewScore ?? persistedQaScore;
-  const qaTone = qaScore >= 7 ? "text-accent" : qaScore >= 4 ? "text-warning" : "text-destructive";
+  const qaScore = persistedQaScore;
   const authorLabel = formatCompactAuthors(article.author, article.first_author);
   const citationLabel = `${authorLabel}${article.year ? `, ${article.year}` : ""}`;
   const reviewSessionState = editorDirty ? "Pending changes" : lastSavedAt ? "Saved" : "No changes";
@@ -247,16 +255,35 @@ const ArticleDetail = () => {
     : undefined;
   const articleTitle = article.title || article.first_author || article.author || "Untitled";
 
-  const editorPanelProps = {
-    article,
-    onSaved: () => {
-      setLastSavedAt(Date.now());
-      setEditorDirty(false);
-      invalidate();
-    },
-    onDirtyChange: setEditorDirty,
-    onQaScorePreviewChange: setQaPreviewScore,
+  const onPanelSaved = () => {
+    setLastSavedAt(Date.now());
+    setEditorDirty(false);
+    invalidate();
   };
+  const slotKey = (first: VerificationKey, second: VerificationKey) =>
+    myReviewerSlot === 1 ? first : myReviewerSlot === 2 ? second : null;
+  const peerKey = slotKey("verify_peer1", "verify_peer2");
+  const qaKey = slotKey("verify_qa3", "verify_qa4");
+
+  const panelContent = panel === "qa" ? (
+    <QaPanel
+      key={article.id}
+      article={article}
+      finished={qaKey ? Boolean(article[qaKey]) : false}
+      onToggleFinished={() => qaKey && handleVerificationToggle(qaKey)}
+      onSaved={onPanelSaved}
+      onDirtyChange={setEditorDirty}
+    />
+  ) : (
+    <ArticleReviewEditorPanel
+      article={article}
+      onSaved={onPanelSaved}
+      onDirtyChange={setEditorDirty}
+      step={peerKey ? { done: Boolean(article[peerKey]), onToggle: () => handleVerificationToggle(peerKey) } : null}
+    />
+  );
+  const progress = chartingProgress(article);
+  const panelTitle = PANEL_TITLES[panel ?? "extraction"];
 
   return (
     <div className="page-container">
@@ -274,16 +301,18 @@ const ArticleDetail = () => {
           />
 
           <ArticleDetailToolbar
-            editorOpen={editorOpen}
+            panel={panel}
             pdfAccessUrl={pdfAccessUrl}
             hasPdfUrl={!!article.pdf_url}
             articleId={article.id}
             extracting={extracting}
             uploadingPdf={uploadingPdf}
             removingPdf={removingPdf}
-            onToggleEditor={() => {
-              if (editorOpen) requestCloseEditor();
-              else openEditor();
+            pdfMissing={pdfMissing}
+            chartingCount={`${progress.filled}/${progress.total}`}
+            onTogglePanel={(mode) => {
+              if (panel === mode) requestCloseEditor();
+              else openPanel(mode);
             }}
             onViewPdf={() => setPdfModalOpen(true)}
             onUploadPdf={handleUploadPdf}
@@ -293,7 +322,6 @@ const ArticleDetail = () => {
 
           <ArticleSummaryStrip
             qaScore={qaScore}
-            qaTone={qaTone}
             decidedQaItems={decidedQaItems}
             totalQaItems={QA_QUESTIONS.length}
             consensusStatus={article.qa_consensus_status}
@@ -319,7 +347,7 @@ const ArticleDetail = () => {
 
               <TabsContent value="overview"><ArticleOverviewTab article={article} /></TabsContent>
               <TabsContent value="qa">
-                <ArticleQaTab articleId={article.id} questions={qaQuestions} finalAnswers={qaAnswers} onOpenReview={openEditor} />
+                <ArticleQaTab articleId={article.id} questions={qaQuestions} finalAnswers={qaAnswers} finalNotes={article.qa_notes} onOpenReview={() => openPanel("qa")} />
               </TabsContent>
               <TabsContent value="technical"><ArticleTechnicalTab article={article} /></TabsContent>
             </Tabs>
@@ -360,9 +388,8 @@ const ArticleDetail = () => {
             <div className="space-y-2 border-b border-border/70 px-4 py-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-base font-semibold text-foreground">Review Panel</p>
-                  <p className="text-sm text-muted-foreground">Save by section while reviewing</p>
-                </div>
+                  <p className="text-base font-semibold text-foreground">{panelTitle}</p>
+                  </div>
                 <Button
                   variant="ghost"
                   size="icon"
@@ -375,12 +402,12 @@ const ArticleDetail = () => {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="outline" className={reviewSessionBadgeTone}>{reviewSessionState}</Badge>
-                <span className={`text-sm font-semibold ${qaTone}`}>QA {qaScore}/10</span>
+                {panel === "qa" ? <span className="text-sm font-semibold">QA {formatQAScore(qaScore)}</span> : null}
                 {savedAgo ? <span className="text-xs text-muted-foreground">Saved {savedAgo}</span> : null}
               </div>
             </div>
             <div className="h-[calc(100%-88px)] overflow-y-auto p-3">
-              <ArticleReviewEditorPanel {...editorPanelProps} />
+              {panelContent}
             </div>
           </aside>
         ) : null}
@@ -399,17 +426,16 @@ const ArticleDetail = () => {
         <Sheet
           open={editorOpen}
           onOpenChange={(open) => {
-            if (open) setEditorOpen(true);
-            else requestCloseEditor();
+            if (!open) requestCloseEditor();
           }}
         >
           <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
             <SheetHeader>
-              <SheetTitle>Review Panel</SheetTitle>
-              <SheetDescription>Review and save by section without leaving the article page.</SheetDescription>
+              <SheetTitle>{panelTitle}</SheetTitle>
+              <SheetDescription>Work on the article without leaving its page.</SheetDescription>
             </SheetHeader>
             <div className="mt-4">
-              <ArticleReviewEditorPanel {...editorPanelProps} />
+              {panelContent}
             </div>
           </SheetContent>
         </Sheet>
